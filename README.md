@@ -47,7 +47,16 @@ python -m pip install -r requirements.txt
 python -m streamlit run main.py
 ```
 
-Open [localhost:8501](http://localhost:8501). Run `python -m unittest -v` for offline tests. GitHub Actions also checks Python and JavaScript syntax on pushes and pull requests.
+Open [localhost:8501](http://localhost:8501). Run `python -m unittest -v` for offline tests. GitHub Actions checks Python and JavaScript syntax and runs offline JavaScript functional tests plus mocked Playwright browser tests (desktop and mobile) before Pages deployment.
+
+For browser testing (Node.js 24 and Python 3):
+```sh
+npm install
+npm test
+npx playwright install chromium
+npm run test:e2e
+```
+See [reliability analysis and test matrix](docs/reliability.md). The browser tests simulate API responses; they do not measure live provider uptime or validate the native Android shell.
 
 ## How it works
 

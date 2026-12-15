@@ -111,7 +111,10 @@ def forecast(points):
         raise ForecastError("Липсва прогноза за част от маршрута.")
     for item in series:
         hourly = item["hourly"]
-        if not hourly["time"] or any(len(hourly[k]) != len(hourly["time"]) for k in FIELDS):
+        if (not hourly["time"]
+                or any(not isfinite(t) for t in hourly["time"])
+                or any(a >= b for a, b in zip(hourly["time"], hourly["time"][1:]))
+                or any(len(hourly[k]) != len(hourly["time"]) for k in FIELDS)):
             raise ForecastError("Непълна почасова прогноза.")
     return series
 

@@ -1,0 +1,85 @@
+import { test, expect } from "@playwright/test";
+const places = {
+  Sofia: {name:"Sofia",latitude:42.7,longitude:23.3,timezone:"Europe/Sofia"},
+  Burgas: {name:"Burgas",latitude:42.5,longitude:27.5,timezone:"Europe/Sofia"},
+  Plovdiv: {name:"Plovdiv",latitude:42.1,longitude:24.7,timezone:"Europe/Sofia"}
+};
+let state;
+test.beforeEach(async({page})=>{
+  state={rate:false,empty:false,noRoute:false,requests:0};
+  await page.route("https://geocoding-api.open-meteo.com/**",async r=>{
+    const p=places[new URL(r.request().url()).searchParams.get("name")];
+    await r.fulfill({json:{results:p?[p]:[]}});
+  });
+  await page.route("https://router.project-osrm.org/**",async r=>{
+    const coords=new URL(r.request().url()).pathname.split("/").at(-1).split(";").map(x=>x.split(",").map(Number));
+    const make=duration=>({distance:100000*(coords.length-1),duration:duration*(coords.length-1),geometry:{coordinates:coords},legs:coords.slice(1).map(()=>({duration,distance:100000,annotation:{duration:[duration],distance:[100000]}}))});
+    await r.fulfill({json:{routes:state.noRoute?[]:[make(3600),make(5400)]}});
+  });
+  await page.route("https://api.open-meteo.com/**",async r=>{
+    state.requests++;
+    if(state.rate){await r.fulfill({status:429,json:{error:true}});return;}
+    const n=new URL(r.request().url()).searchParams.get("latitude").split(",").length;
+    const start=Math.floor(Date.now()/3600000)*3600-3600;
+    const time=Array.from({length:168},(_,i)=>start+i*3600);
+    const hourly={time};
+    for(const [k,v] of Object.entries({temperature_2m:10,apparent_temperature:8,relative_humidity_2m:70,precipitation_probability:40,wind_speed_10m:12,weather_code:61})) hourly[k]=time.map(()=>v);
+    if(state.empty) hourly.time=[];
+    const report={timezone:"Europe/Sofia",hourly};
+    await r.fulfill({json:n===1?report:Array.from({length:n},()=>report)});
+  });
+  await page.route("https://tile.openstreetmap.org/**",r=>r.fulfill({status:200,contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=","base64")}));
+});
+const open = page=>page.goto("/?lang=en&origin=Sofia&destination=Burgas");
+test("route, map, forecast selection, alternatives and departure comparison",async({page})=>{
+  await open(page);
+  await expect(page.locator("h1")).toHaveText("SofiaBurgas");
+  await expect(page.locator("#options button")).toHaveCount(2);
+  await expect(page.locator(".later")).toContainText("40%");
+  await page.locator("#options button").nth(1).click();
+  await expect(page.locator("#options button").nth(1)).toHaveAttribute("aria-pressed","true");
+  await page.locator("#track .stop").last().click();
+  await expect(page.locator("#details .top b")).toHaveText("Burgas");
+  await expect(page.locator("#scene .pin").last()).toHaveAttribute("aria-pressed","true");
+});
+test("waypoint, reverse trip, expired departure",async({page})=>{
+  await page.goto("/?lang=en&origin=Sofia&destination=Burgas&via1=Plovdiv&depart=1");
+  await expect(page.locator("#options")).toContainText("Showing departure now");
+  await expect(page.locator("#track")).toContainText("Plovdiv");
+  await page.getByRole("button",{name:"Swap cities"}).click();
+  await expect(page.locator("h1")).toHaveText("BurgasSofia");
+  await expect(page.locator("#track")).toContainText("Plovdiv");
+});
+test("city mode and Bulgarian toggle",async({page})=>{
+  await open(page);
+  await page.getByRole("button",{name:"City",exact:true}).click();
+  await expect(page.locator("h1")).toHaveText("Sofia");
+  await page.locator("#days").selectOption("1");
+  await expect(page.locator("#track .stop")).toHaveCount(24);
+  await page.locator("#lang").click();
+  await expect(page.locator("html")).toHaveAttribute("lang","bg");
+});
+test("rate limit and explicit recovery",async({page})=>{
+  state.rate=true; await open(page);
+  await expect(page.locator("#result")).toContainText("Rate limit reached");
+  expect(state.requests).toBe(1);
+  state.rate=false;
+  await page.getByRole("button",{name:"Retry",exact:true}).click();
+  await expect(page.locator("h1")).toHaveText("SofiaBurgas");
+});
+test("unknown city, identical cities and no route",async({page})=>{
+  await page.goto("/?lang=en&origin=Unknown&destination=Burgas");
+  await expect(page.locator("#result")).toContainText("Check the city names");
+  await page.goto("/?lang=en&origin=Sofia&destination=Sofia");
+  await expect(page.locator("#result")).toContainText("Choose different locations");
+  state.noRoute=true; await open(page);
+  await expect(page.locator("#result")).toContainText("No route available");
+});
+test("malformed weather and mobile layout",async({page})=>{
+  state.empty=true; await open(page);
+  await expect(page.locator("#result")).toContainText("Incomplete weather data");
+  state.empty=false;
+  await page.getByRole("button",{name:"Retry",exact:true}).click();
+  await expect(page.locator("h1")).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1)).toBeTruthy();
+});

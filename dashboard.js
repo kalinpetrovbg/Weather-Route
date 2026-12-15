@@ -146,8 +146,11 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
         return;
       }
       await navigator.clipboard.writeText(url.href);
-      $("#share").textContent = t("Копирано", "Copied");
-      setTimeout(() => ($("#share").textContent = t("Сподели", "Share")), 1800);
+      const share = $("#share");
+      if (share) {
+        share.textContent = t("Копирано", "Copied");
+        setTimeout(() => { if (share.isConnected) share.textContent = t("Сподели", "Share"); }, 1800);
+      }
     } catch {
       window.prompt(t("Копирай адреса", "Copy link"), url.href);
     }
@@ -172,6 +175,14 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     $("#result").textContent = en
       ? d.errorEN || "Check the locations or try again later."
       : d.error || "Няма налични данни.";
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.textContent = t("Обнови", "Retry");
+    retry.onclick = () => {
+      $(".primary").textContent = t("Зареждане…", "Loading…");
+      setTriggerValue("submit", { ...paramsFor(d.city, false), alt: d.alt || 0, refresh: true });
+    };
+    $("#result").append(" ", retry);
     return;
   }
   if (!d.city) {
@@ -314,9 +325,9 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     draw = () => {
       const values = rows.slice(0, days * 24).map((r) => r["°C"]);
       const good = values.filter((v) => v != null);
-      const lo = Math.min(...good),
-        span = Math.max(1, Math.max(...good) - lo);
-      const x = (i) => 30 + (640 * i) / (values.length - 1),
+      const lo = good.length ? Math.min(...good) : 0,
+        span = good.length ? Math.max(1, Math.max(...good) - lo) : 1;
+      const x = (i) => 30 + (640 * i) / Math.max(1, values.length - 1),
         y = (v) => 199 - (155 * (v - lo)) / span;
       $("#map").innerHTML =
         `<h2>${t("Температура · °C", "Temperature · °C")}</h2><svg viewBox="0 0 700 260" width="100%">
