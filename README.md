@@ -3,6 +3,8 @@
 [![Tests](https://github.com/kalinpetrovbg/Weather-Route/actions/workflows/tests.yml/badge.svg)](https://github.com/kalinpetrovbg/Weather-Route/actions/workflows/tests.yml)
 [**Open the live demo**](https://kalinpetrovbg.github.io/Weather-Route/) · [English demo](https://kalinpetrovbg.github.io/Weather-Route/?lang=en&origin=Sofia&destination=Burgas) · [На български](#на-български)
 
+English is the default interface language on the web and Android; Bulgarian is available via the BG toggle. City suggestions support Latin and Cyrillic queries.
+
 What will the weather be like **when you get there**? Pick a road trip, compare available routes, and see the forecast at your estimated arrival time along the way.
 
 ![Weather Route desktop dashboard with alternative routes and forecasts](docs/dashboard.png)
@@ -81,6 +83,6 @@ Shared URLs include the selected locations and trip settings. Use the public dem
 
 ## На български
 
-[Отвори Weather Route](https://kalinpetrovbg.github.io/Weather-Route/). Въведи начална и крайна точка и до две междинни спирки. Избери час на тръгване и натисни **Покажи маршрута**. При налични алтернативи можеш да ги сравниш по километри, време и вероятност за валеж.
+[Отвори Weather Route на български](https://kalinpetrovbg.github.io/Weather-Route/?lang=bg). Въведи начална и крайна точка и до две междинни спирки. Избери час на тръгване и натисни **Покажи маршрута**. При налични алтернативи можеш да ги сравниш по километри, време и вероятност за валеж.
 
 Избери точка на картата, за да видиш местния час и прогнозата при преминаване. **Сподели** копира адрес с настройките на пътуването. За връзка, която работи извън твоя компютър, използвай публичната версия. В раздел **Град** има почасова прогноза за един до пет дни.

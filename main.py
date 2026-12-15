@@ -109,9 +109,10 @@ def submit():
 
 
 def clean(params):
-    data = {"lang": "en" if params.get("lang") == "en" else "bg",
+    data = {"lang": "bg" if params.get("lang") == "bg" else "en",
             "city": str(params.get("city")).lower() == "true"}
-    for key, default in [("origin", "София"), ("destination", "Бургас"),
+    for key, default in [("origin", "София" if data["lang"] == "bg" else "Sofia"),
+                         ("destination", "Бургас" if data["lang"] == "bg" else "Burgas"),
                          ("via1", ""), ("via2", "")]:
         data[key] = str(params.get(key, default))[:80]
         data[key+"Choice"] = str(params.get(key+"Choice", ""))[:250]

@@ -283,14 +283,14 @@ async function show(params) {
   if (params.refresh) cache.clear();
   const sequence = ++request;
   const d = {
-    lang: params.lang === "en" ? "en" : "bg",
+    lang: params.lang === "bg" ? "bg" : "en",
     city: String(params.city) === "true",
     alt: [1, 2].includes(+params.alt) ? +params.alt : 0,
     depart: Number.isSafeInteger(+params.depart) ? +params.depart : 0,
   };
   for (const [k, v] of Object.entries({
-    origin: "София",
-    destination: "Бургас",
+    origin: d.lang === "bg" ? "София" : "Sofia",
+    destination: d.lang === "bg" ? "Бургас" : "Burgas",
     via1: "",
     via2: "",
   })) {
@@ -328,8 +328,7 @@ async function show(params) {
 if (typeof document !== "undefined") {
   const initial = Object.fromEntries(new URLSearchParams(location.search));
   if (location.origin === "https://appassets.androidplatform.net") {
-    initial.lang = localStorage.getItem("weather-route.lang") ||
-      (navigator.language.startsWith("bg") ? "bg" : "en");
+    initial.lang = initial.lang || localStorage.getItem("weather-route.lang") || "en";
   }
   show(initial);
 }

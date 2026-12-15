@@ -10,7 +10,7 @@ test.beforeEach(async({page})=>{
   await page.route("https://geocoding-api.open-meteo.com/**",async r=>{
     const name=new URL(r.request().url()).searchParams.get("name");
     const burgas={...places.Burgas,name:"Бургас",admin1:"Бургас",country:"България"};
-    const p=places[name] || (name==="Бургас"?burgas:null);
+    const p=places[name] || (name==="Бургас"?burgas:name==="София"?{...places.Sofia,name:"София"}:null);
     await r.fulfill({json:{results:name==="Бур"?[burgas,{name:"Буря",admin1:"Габрово",country:"България",latitude:43,longitude:25,timezone:"Europe/Sofia"}]:p?[p]:[]}});
   });
   await page.route("https://router.project-osrm.org/**",async r=>{
@@ -116,4 +116,15 @@ test("autocomplete mouse or touch selection, escape and manual entry",async({pag
   await input.fill("Бур");
   await page.locator("#suggest-destination [role=option]").first().click();
   await expect(input).toHaveValue("Бургас");
+});
+
+test("English is default; Bulgarian remains available",async({page})=>{
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("lang","en");
+  await expect(page.getByRole("button",{name:"Show route"})).toBeVisible();
+  await expect(page.locator('input[name="destination"]')).toHaveValue("Burgas");
+  await page.goto("/?lang=bg");
+  await expect(page.locator("html")).toHaveAttribute("lang","bg");
+  await expect(page.getByRole("button",{name:"Покажи маршрута"})).toBeVisible();
+  await expect(page.locator('input[name="destination"]')).toHaveValue("Бургас");
 });
