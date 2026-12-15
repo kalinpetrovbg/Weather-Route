@@ -1,7 +1,7 @@
 # Weather Route
 
-[![Tests](https://github.com/kalinpetrovbg/weather-forecast/actions/workflows/tests.yml/badge.svg)](https://github.com/kalinpetrovbg/weather-forecast/actions/workflows/tests.yml)
-[**Open the live demo**](https://weather-route-kalin.kalinpetrovbg.chatgpt.site) · [English demo](https://weather-route-kalin.kalinpetrovbg.chatgpt.site/?lang=en&origin=Sofia&destination=Burgas) · [На български](#на-български)
+[![Tests](https://github.com/kalinpetrovbg/Weather-Route/actions/workflows/tests.yml/badge.svg)](https://github.com/kalinpetrovbg/Weather-Route/actions/workflows/tests.yml)
+[**Open the live demo**](https://kalinpetrovbg.github.io/Weather-Route/) · [English demo](https://kalinpetrovbg.github.io/Weather-Route/?lang=en&origin=Sofia&destination=Burgas) · [На български](#на-български)
 
 What will the weather be like **when you get there**? Pick a road trip, compare available routes, and see the forecast at your estimated arrival time along the way.
 
@@ -9,7 +9,7 @@ What will the weather be like **when you get there**? Pick a road trip, compare 
 
 ## Try a trip
 
-1. Open [Sofia → Plovdiv → Stara Zagora → Burgas](https://weather-route-kalin.kalinpetrovbg.chatgpt.site/?lang=en&origin=Sofia&via1=Plovdiv&via2=Stara%20Zagora&destination=Burgas). Use the dropdown beside a city to disambiguate a location.
+1. Open [Sofia → Plovdiv → Stara Zagora → Burgas](https://kalinpetrovbg.github.io/Weather-Route/?lang=en&origin=Sofia&via1=Plovdiv&via2=Stara%20Zagora&destination=Burgas). Use the dropdown beside a city to disambiguate a location.
 2. Select a departure in the next five days. Times are local to the departure city.
 3. Compare distance, driving time and peak precipitation probability when the routing service returns alternatives. Select a marker or forecast card for local conditions.
 4. Check the impact of leaving one or two hours later. **Share** copies a link to the current plan. A past departure falls back to now. Weather and routing data refresh when the link opens.
@@ -23,8 +23,8 @@ What will the weather be like **when you get there**? Pick a road trip, compare 
 Python 3.11+ and internet access. No database or API keys are required.
 
 ```sh
-git clone https://github.com/kalinpetrovbg/weather-forecast.git
-cd weather-forecast
+git clone https://github.com/kalinpetrovbg/Weather-Route.git
+cd Weather-Route
 python -m venv .venv
 # Windows PowerShell
 .venv\Scripts\Activate.ps1
@@ -45,7 +45,7 @@ Open [localhost:8501](http://localhost:8501). Run `python -m unittest -v` for of
 | `dashboard.js` + `style.css` | Shared responsive map, charts, bilingual controls and share links |
 | `index.html` + `demo.js` | Static browser deployment that queries the providers directly |
 
-To run the static demo, serve **only** the four frontend files in a clean directory with a local HTTP server. The published demo is a separate deployment. GitHub Actions runs checks only.
+To run the static demo, serve **only** the four frontend files in a clean directory with a local HTTP server. After tests pass on a push to `main`, GitHub Actions publishes `index.html`, `demo.js`, `dashboard.js` and `style.css` to GitHub Pages. Pull requests run checks only.
 
 OSRM supplies per-segment durations. The app samples each leg about every 45 minutes, up to 10 points per leg, keeping each waypoint once. It matches arrival timestamps to the nearest forecast hour, then displays local time at each point. The highest precipitation probability is a maximum across samples, not the probability of rain anywhere on the trip.
 
@@ -59,6 +59,6 @@ Shared URLs include the selected locations and trip settings. Use the public dem
 
 ## На български
 
-[Отвори Weather Route](https://weather-route-kalin.kalinpetrovbg.chatgpt.site). Въведи начална и крайна точка и до две междинни спирки. Избери час на тръгване и натисни **Покажи маршрута**. При налични алтернативи можеш да ги сравниш по километри, време и вероятност за валеж.
+[Отвори Weather Route](https://kalinpetrovbg.github.io/Weather-Route/). Въведи начална и крайна точка и до две междинни спирки. Избери час на тръгване и натисни **Покажи маршрута**. При налични алтернативи можеш да ги сравниш по километри, време и вероятност за валеж.
 
 Избери точка на картата, за да видиш местния час и прогнозата при преминаване. **Сподели** копира адрес с настройките на пътуването. За връзка, която работи извън твоя компютър, използвай публичната версия. В раздел **Град** има почасова прогноза за един до пет дни.

@@ -24,7 +24,7 @@ def fetch(url, **params):
         with requests.Session() as session:
             session.mount("https://", HTTPAdapter(max_retries=retries))
             response = session.get(url, params=params, timeout=(6, 15),
-                                   headers={"User-Agent": "WeatherRoute/1.0 (github.com/kalinpetrovbg/weather-forecast)"})
+                                   headers={"User-Agent": "WeatherRoute/1.0 (github.com/kalinpetrovbg/Weather-Route)"})
         if response.status_code == 429:
             raise ForecastError("Достигнат е лимитът за заявки. Опитай по-късно.")
         response.raise_for_status()
