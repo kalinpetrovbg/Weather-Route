@@ -1,41 +1,64 @@
 # Weather Route
 
-Виж времето по пътя в часа на преминаване. Избери начална и крайна точка,
-провери населените места и задай тръгване сега или през следващите пет дни.
-За прогнозата само за един град избери „В града“.
+[![Tests](https://github.com/kalinpetrovbg/weather-forecast/actions/workflows/tests.yml/badge.svg)](https://github.com/kalinpetrovbg/weather-forecast/actions/workflows/tests.yml)
+[**Open the live demo**](https://weather-route-kalin.kalinpetrovbg.chatgpt.site) · [English demo](https://weather-route-kalin.kalinpetrovbg.chatgpt.site/?lang=en&origin=Sofia&destination=Burgas) · [На български](#на-български)
 
-## Стартиране
+What will the weather be like **when you get there**? Pick a road trip, compare available routes, and see the forecast at your estimated arrival time along the way.
 
-Python 3.11+ и интернет връзка. Не са нужни база данни и API ключове.
+![Weather Route desktop dashboard with alternative routes and forecasts](docs/dashboard.png)
+
+## Try a trip
+
+1. Open [Sofia → Plovdiv → Stara Zagora → Burgas](https://weather-route-kalin.kalinpetrovbg.chatgpt.site/?lang=en&origin=Sofia&via1=Plovdiv&via2=Stara%20Zagora&destination=Burgas). Use the dropdown beside a city to disambiguate a location.
+2. Select a departure in the next five days. Times are local to the departure city.
+3. Compare distance, driving time and peak precipitation probability when the routing service returns alternatives. Select a marker or forecast card for local conditions.
+4. Check the impact of leaving one or two hours later. **Share** copies a link to the current plan. A past departure falls back to now. Weather and routing data refresh when the link opens.
+
+| Interactive timeline | Mobile |
+| --- | --- |
+| ![Selecting successive weather points](docs/route.gif) | <img src="docs/mobile.png" width="285" alt="Mobile forecast for Burgas"> |
+
+## Run locally
+
+Python 3.11+ and internet access. No database or API keys are required.
 
 ```sh
+git clone https://github.com/kalinpetrovbg/weather-forecast.git
+cd weather-forecast
 python -m venv .venv
 # Windows PowerShell
 .venv\Scripts\Activate.ps1
-# macOS / Linux: source .venv/bin/activate
+# macOS / Linux
+# source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m streamlit run main.py
 ```
 
-Тестове без мрежови заявки с `python -m unittest -v`.
+Open [localhost:8501](http://localhost:8501). Run `python -m unittest -v` for offline tests. GitHub Actions also checks Python and JavaScript syntax on pushes and pull requests.
 
-## Как се изчислява прогнозата
+## How it works
 
-- [OSRM](https://project-osrm.org/) връща автомобилен маршрут по данни на
-  [OpenStreetMap](https://www.openstreetmap.org/copyright). Маркерите следват
-  времето за шофиране по отсечки, приблизително на 45 минути, до 10 точки.
-- [Open-Meteo](https://open-meteo.com/en/docs) връща почасови прогнози
-  за точките в една заявка. Часовете са местни. За всяка точка се взема
-  най-близкият прогнозен час до очакваното преминаване.
-- Сравнението за три часа на тръгване показва най-високата вероятност за валеж
-  сред точките. Това не е обща вероятност за валеж по целия път.
-- Маршрутът не отчита трафик на живо или почивки. Между точките времето може да се различава.
+| Component | Responsibility |
+| --- | --- |
+| `backend.py` | Geocoding, road geometry, cumulative travel time, hourly forecast matching |
+| `main.py` | Streamlit, input validation, in-memory caching and route comparison |
+| `dashboard.js` + `style.css` | Shared responsive map, charts, bilingual controls and share links |
+| `index.html` + `demo.js` | Static browser deployment that queries the providers directly |
 
-## Данни и ограничения
+To run the static demo, serve **only** the four frontend files in a clean directory with a local HTTP server. The published demo is a separate deployment. GitHub Actions runs checks only.
 
-Имената на градовете се изпращат към геокодирането на Open-Meteo (GeoNames),
-координатите към OSRM и Open-Meteo. Streamlit кешира резултатите в паметта
-за 24 часа за градове, 1 час за маршрути и 15 минути за прогнози.
-Публичните услуги са за лека демонстрационна употреба.
-Преди публично внедряване провери [условията на Open-Meteo](https://open-meteo.com/en/terms)
-и [правилата на OSRM](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy).
+OSRM supplies per-segment durations. The app samples each leg about every 45 minutes, up to 10 points per leg, keeping each waypoint once. It matches arrival timestamps to the nearest forecast hour, then displays local time at each point. The highest precipitation probability is a maximum across samples, not the probability of rain anywhere on the trip.
+
+Routes exclude live traffic, rest stops and time spent at waypoints. Weather between samples may differ. Alternative routes depend on availability and their order may change. The city view shows up to 120 hourly forecasts.
+
+## Data and privacy
+
+City names go to [Open-Meteo / GeoNames](https://open-meteo.com/en/docs/geocoding-api). Coordinates go to [OSRM](https://project-osrm.org/) and [Open-Meteo](https://open-meteo.com/en/docs). Map tiles and road data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Weather data © Open-Meteo under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Shared URLs include the selected locations and trip settings. Use the public demo URL to share outside your computer. Streamlit caches locations for 24 hours, routes for one hour and weather for 15 minutes. Public endpoints may throttle requests or be unavailable. Review [Open-Meteo terms](https://open-meteo.com/en/terms), [OSRM usage](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy) and [tile usage](https://operations.osmfoundation.org/policies/tiles/) before scaling.
+
+## На български
+
+[Отвори Weather Route](https://weather-route-kalin.kalinpetrovbg.chatgpt.site). Въведи начална и крайна точка и до две междинни спирки. Избери час на тръгване и натисни **Покажи маршрута**. При налични алтернативи можеш да ги сравниш по километри, време и вероятност за валеж.
+
+Избери точка на картата, за да видиш местния час и прогнозата при преминаване. **Сподели** копира адрес с настройките на пътуването. За връзка, която работи извън твоя компютър, използвай публичната версия. В раздел **Град** има почасова прогноза за един до пет дни.

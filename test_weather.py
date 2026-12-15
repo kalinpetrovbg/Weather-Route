@@ -45,3 +45,31 @@ class RouteTests(unittest.TestCase):
     def test_no_extrapolation(self):
         with self.assertRaises(ForecastError):
             reading(self.item, 6000)
+
+
+class Waypoints(unittest.TestCase):
+    def setUp(self):
+        self.leg = {"distance": 1000, "duration": 120,
+                    "annotation": {"duration": [120], "distance": [1000]}}
+        self.route = {"legs": [self.leg, self.leg],
+                      "geometry": {"coordinates": [[0, 0], [1, 0], [2, 0]]}}
+
+    def test_stop_once_and_cumulative_time(self):
+        self.assertEqual(checkpoints(self.route), [
+            ([0, 0], 0, 0), ([1, 0], 120, 1), ([2, 0], 240, 2)])
+
+    @patch("backend.fetch")
+    def test_alternatives_and_stop_indices(self, fetch):
+        fetch.return_value = {"routes": [self.route, self.route]}
+        choices = directions((0, 0, "UTC"), (2, 0, "UTC"), ((1, 0, "UTC"),))
+        self.assertEqual([r[2] for r in choices], [[1], [1]])
+        self.assertEqual(fetch.call_args.kwargs["alternatives"], "true")
+
+    def test_adjacent_duplicate(self):
+        with self.assertRaises(ForecastError):
+            directions((0, 0, "UTC"), (2, 0, "UTC"), ((2, 0, "UTC"),))
+
+    def test_missing_geometry(self):
+        self.route["geometry"]["coordinates"].pop()
+        with self.assertRaises(ForecastError):
+            checkpoints(self.route)

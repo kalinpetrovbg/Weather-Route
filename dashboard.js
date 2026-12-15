@@ -26,7 +26,29 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
   };
   const icon = (key) =>
     `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[key]}"/></svg>`;
+  const en = d.lang === "en",
+    t = (bg, english) => (en ? english : bg);
+  root.lang = en ? "en" : "bg";
+  const conditions = {
+    Ясно: "Clear",
+    "Разкъсана облачност": "Partly cloudy",
+    Облачно: "Cloudy",
+    Мъгла: "Fog",
+    "Леден дъжд": "Freezing rain",
+    Ръмеж: "Drizzle",
+    Дъжд: "Rain",
+    Сняг: "Snow",
+    Буря: "Thunderstorm",
+  };
+  const translateCondition = (value) => {
+    const label = value.replace(/^[^А-Яа-я]+ /, "");
+    return en ? conditions[label] || label : label;
+  };
   const rows = d.rows || [];
+  if (en)
+    rows.forEach((r) => {
+      r.name = r.name.replace(/^км /, "km ");
+    });
   const val = (v, unit = "") => (v == null ? "—" : v + unit);
   const hour = (row) => row["Час"].split(" ")[1];
   const risk = (v) =>
@@ -42,35 +64,42 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     title,
     ico,
   ) => `<label class="field">${icon(ico)}<span>${title}
-    <input required maxlength="80" minlength="2" autocomplete="off" name="${key}" value="${esc(d[key])}"></span>
-    <div class="picker">${icon("down")}<select aria-label="${title} · населено място" name="${key}Choice">
+    <input ${key.startsWith("via") ? "" : "required"} maxlength="80" minlength="2" autocomplete="off" name="${key}" value="${esc(d[key])}"></span>
+    <div class="picker">${icon("down")}<select aria-label="${title} · ${t("населено място", "location")}" name="${key}Choice">
     ${(d[key + "List"] || []).map((s) => `<option ${s === d[key + "Choice"] ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></div></label>`;
   root.innerHTML = `<header><div class="brand" aria-label="Weather Route"><svg width="40" height="40" viewBox="0 0 40 40">
     <path d="M4 31 16 7Q20 0 24 7L36 31Q38 36 32 34L20 28 8 34Q2 36 4 31" fill="#52ebd4"/>
     <path d="M20 12 20 28 32 34Z" fill="#128d9d"/><path d="M20 12 20 28 8 34Z" fill="#126574"/></svg>
     Weather<span>Route</span></div>
-    <nav><button type="button" class="${d.city ? "" : "on"}">${icon("route")}Маршрут</button>
-    <button type="button" class="${d.city ? "on" : ""}">${icon("city")}Град</button></nav>
-    <div class="date">${new Intl.DateTimeFormat("bg", { day: "numeric", month: "long", year: "numeric", timeZone: d.zone || "UTC" }).format(new Date())}</div></header>
-    <form class="${d.city ? "city" : ""}">${field("origin", d.city ? "Град" : "От", "from")}
+    <nav><button type="button" class="${d.city ? "" : "on"}">${icon("route")}${t("Маршрут", "Route")}</button>
+    <button type="button" class="${d.city ? "on" : ""}">${icon("city")}${t("Град", "City")}</button></nav>
+    <div class="date" hidden>${new Intl.DateTimeFormat(d.lang, { day: "numeric", month: "long", year: "numeric", timeZone: d.zone || "UTC" }).format(new Date())}</div><div class="actions"><button id="lang">${en ? "BG" : "EN"}</button><button id="share">${t("Сподели", "Share")}</button></div></header>
+    <form class="${d.city ? "city" : ""}">${field("origin", d.city ? t("Град", "City") : t("От", "From"), "from")}
     ${
       d.city
         ? ""
-        : `<button type="button" id="swap" aria-label="Размени градовете">${icon("swap")}</button>
-      ${field("destination", "До", "pin")}
-      <label class="field depart">${icon("clock")}<span>Тръгване
-      <select aria-label="Тръгване" name="depart"><option value="0">Сега</option>
+        : `<button type="button" id="swap" aria-label="${t("Размени градовете", "Swap cities")}">${icon("swap")}</button>
+      ${field("destination", t("До", "To"), "pin")}
+      <label class="field depart">${icon("clock")}<span>${t("Тръгване", "Departure")}
+      <select aria-label="${t("Тръгване", "Departure")}" name="depart"><option value="0">${t("Сега", "Now")}</option>
       ${(d.times || []).map(([v, s]) => `<option value="${v}" ${v === d.depart ? "selected" : ""}>${s}</option>`).join("")}</select></span>${icon("down")}</label>`
     }
-    <button class="primary">${d.city ? "Прогноза" : "Покажи маршрута"} ${icon("go")}</button></form>
+    <button class="primary">${d.city ? t("Прогноза", "Forecast") : t("Покажи маршрута", "Show route")}</button>
+    ${d.city ? "" : `<details class="via" ${d.via1 || d.via2 ? "open" : ""}><summary>${t("Междинни спирки", "Waypoints")}</summary><div>${field("via1", t("Спирка 1", "Stop 1"), "pin")}${field("via2", t("Спирка 2", "Stop 2"), "pin")}</div></details>`}</form>
+    <div id="options"></div>
     <div id="result"></div>
-    <footer>Прогноза от <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> · GeoNames　 /　 Маршрут от <a href="https://project-osrm.org/" target="_blank">OSRM</a></footer>`;
+    <footer>${t("Прогноза от", "Forecast by")} <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> · GeoNames　 /　 ${t("Маршрут от", "Route by")} <a href="https://project-osrm.org/" target="_blank">OSRM</a></footer>`;
   root
     .querySelectorAll("input")
     .forEach((input) => (input.onfocus = () => input.select()));
   const form = $("form");
-  function send(city = d.city, swap = false) {
+  function paramsFor(city, swap) {
     const params = {
+      lang: d.lang,
+      via1: d.via1 || "",
+      via2: d.via2 || "",
+      via1Choice: d.via1Choice || "",
+      via2Choice: d.via2Choice || "",
       origin: d.origin,
       destination: d.destination,
       depart: d.depart || 0,
@@ -78,7 +107,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       ...Object.fromEntries(new FormData(form)),
       city,
     };
-    for (const k of ["origin", "destination"])
+    for (const k of ["origin", "destination", "via1", "via2"])
       if (params[k] !== d[k]) params[k + "Choice"] = "";
     if (swap) {
       for (const suffix of ["", "Choice"]) {
@@ -86,11 +115,39 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
           j = "destination" + suffix;
         [params[k], params[j]] = [params[j], params[k]];
       }
+      if (params.via2)
+        for (const suffix of ["", "Choice"]) {
+          const a = "via1" + suffix,
+            b = "via2" + suffix;
+          [params[a], params[b]] = [params[b], params[a]];
+        }
       params.depart = 0;
     }
-    $(".primary").textContent = "Зареждане…";
+    return params;
+  }
+  function send(city = d.city, swap = false, alt = 0, lang = d.lang) {
+    const params = { ...paramsFor(city, swap), lang, alt };
+    $(".primary").textContent = t("Зареждане…", "Loading…");
     setTriggerValue("submit", params);
   }
+  $("#lang").onclick = () => send(d.city, false, d.alt, en ? "bg" : "en");
+  $("#share").onclick = async () => {
+    const params = paramsFor(d.city, false);
+    params.alt = d.alt || 0;
+    const url = new URL(location.pathname, location.origin);
+    for (const [key, value] of Object.entries(params)) {
+      if (d.city && !["city", "origin", "originChoice", "lang"].includes(key))
+        continue;
+      if (value && value !== "0") url.searchParams.set(key, value);
+    }
+    try {
+      await navigator.clipboard.writeText(url.href);
+      $("#share").textContent = t("Копирано", "Copied");
+      setTimeout(() => ($("#share").textContent = t("Сподели", "Share")), 1800);
+    } catch {
+      window.prompt(t("Копирай адреса", "Copy link"), url.href);
+    }
+  };
   form.onsubmit = (e) => {
     e.preventDefault();
     send();
@@ -103,8 +160,39 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     .querySelectorAll(".picker select")
     .forEach((s) => (s.onchange = () => send()));
   if (d.error || !rows.length) {
-    $("#result").textContent = d.error || "Няма налични данни.";
+    $("#result").textContent = en
+      ? d.errorEN || "Check the locations or try again later."
+      : d.error || "Няма налични данни.";
     return;
+  }
+  if (!d.city) {
+    const options = $("#options");
+    if (d.expired)
+      options.textContent = t(
+        "Часът е извън периода на прогнозата. Показваме тръгване сега.",
+        "Departure outside forecast range. Showing departure now.",
+      );
+    if (d.options.length === 1)
+      options.append(t("Наличен е един маршрут.", "One route available."));
+    else
+      d.options.forEach(([km, minutes, rain], i) => {
+        const b = document.createElement("button");
+        b.textContent =
+          t("Маршрут ", "Route ") +
+          (i + 1) +
+          " · " +
+          km +
+          t(" км", " km") +
+          " · " +
+          minutes +
+          t(" мин", " min") +
+          " · " +
+          t("валеж ", "precip. ") +
+          val(rain, "%");
+        b.setAttribute("aria-pressed", i === d.alt);
+        b.onclick = () => send(false, false, i);
+        options.append(b);
+      });
   }
   // Procedural weather artwork shares the same conditions as the forecast.
   function art(r, id) {
@@ -136,16 +224,16 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     const r = rows[selected];
     $("#details").innerHTML =
       `<div class="top"><b>${esc(r.name)}</b><div class="arrows">
-      <button aria-label="Предишна точка" ${selected === 0 ? "disabled" : ""}>${icon("back")}</button>
-      <button aria-label="Следваща точка" ${selected === rows.length - 1 ? "disabled" : ""}>${icon("next")}</button></div></div>
+      <button aria-label="${t("Предишна точка", "Previous point")}" ${selected === 0 ? "disabled" : ""}>${icon("back")}</button>
+      <button aria-label="${t("Следваща точка", "Next point")}" ${selected === rows.length - 1 ? "disabled" : ""}>${icon("next")}</button></div></div>
       <small>${r["Час"]}</small>
       <div class="sky">${art(r, "big")}<div><strong>${val(r["°C"], "°")}</strong>
-      <div class="condition">${r["Време"].replace(/^[^А-Яа-я]+ /, "")}</div></div></div>
-      <small>Усеща се като ${val(r["Усеща се °C"], "°C")}</small>
+      <div class="condition">${translateCondition(r["Време"])}</div></div></div>
+      <small>${t("Усеща се като", "Feels like")} ${val(r["Усеща се °C"], "°C")}</small>
       <div class="stats">${[
-        ["rain", "Валеж", "Валеж %", "%"],
-        ["wind", "Вятър", "Вятър км/ч", " км/ч"],
-        ["drop", "Влажност", "Влажност %", "%"],
+        ["rain", t("Валеж", "Precip."), "Валеж %", "%"],
+        ["wind", t("Вятър", "Wind"), "Вятър км/ч", t(" км/ч", " km/h")],
+        ["drop", t("Влажност", "Humidity"), "Влажност %", "%"],
       ]
         .map(
           ([i, title, k, u]) =>
@@ -178,25 +266,25 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     `<div class="headline"><h1>${esc(rows[0].name)}${d.city ? "" : icon("go") + esc(last.name)}</h1>
     ${
       d.city
-        ? '<select id="days" aria-label="Дни"><option value="1">1 ден</option><option value="2" selected>2 дни</option><option value="3">3 дни</option><option value="4">4 дни</option><option value="5">5 дни</option></select>'
-        : `<div class="facts">${icon("car")} ${d.distance} км <i></i> ${d.duration} <i></i> ${icon("clock")} ${hour(last)} <small>пристигане</small></div>`
+        ? `<select id="days" aria-label="${t("Дни", "Days")}">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === 2 ? "selected" : ""}>${n} ${n === 1 ? t("ден", "day") : t("дни", "days")}</option>`).join("")}</select>`
+        : `<div class="facts">${icon("car")} ${d.distance} ${t("км", "km")} <i></i> ${en ? d.duration.replace(" ч", " h").replace(" мин", " min") : d.duration} <i></i> ${icon("clock")} ${hour(last)} <small>${t("пристигане", "arrival")}</small></div>`
     }</div>
     <div class="layout"><div id="map">${
       d.city
         ? ""
         : `<div id="scene"></div>
-      <div class="tools"><button aria-label="Приближи">+</button><button aria-label="Отдалечи">−</button><button aria-label="Покажи целия маршрут">${icon("fit")}</button></div>
+      <div class="tools"><button aria-label="${t("Приближи", "Zoom in")}">+</button><button aria-label="${t("Отдалечи", "Zoom out")}">−</button><button aria-label="${t("Покажи целия маршрут", "Fit route")}">${icon("fit")}</button></div>
       <div class="credits"><a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a></div>`
     }</div>
     <section id="details"></section></div>
-    <div class="sub"><h2>${d.city ? "По часове" : "Прогноза по маршрута"}</h2><small>${d.city ? d.zone : rows.length + " точки"}</small></div>
-    <div id="track" aria-label="Прогнози"></div>
+    <div class="sub"><h2>${d.city ? t("По часове", "Hourly forecast") : t("Прогноза по маршрута", "Route forecast")}</h2><small>${d.city ? d.zone : rows.length + t(" точки", " points")}</small></div>
+    <div id="track" aria-label="${t("Прогнози", "Forecasts")}"></div>
     ${
       d.city
         ? ""
-        : `<div class="later"><div><h2>Кога да тръгна?</h2><small>Максимална вероятност за валеж по пътя</small></div>
+        : `<div class="later"><div><h2>${t("Кога да тръгна?", "When to leave?")}</h2><small>${t("Максимална вероятност за валеж по пътя", "Peak precipitation probability at sampled points")}</small></div>
     ${d.later.map(([t, v]) => `<div>${t} <b style="color:${risk(v)}">${val(v, "%")}</b></div>`).join("")}</div>
-    <p>Часовете са местни. Прогнозата е за най-близкия кръгъл час. Времето за път е без трафик на живо и почивки.</p>`
+    <p>${t("Часовете са местни. Прогнозата е за най-близкия кръгъл час. Времето за път е без трафик на живо и почивки.", "Local times, nearest hourly forecast. Driving time excludes live traffic and breaks.")}</p>`
     }`;
   function timeline() {
     const list = d.city ? rows.slice(0, days * 24) : rows;
@@ -222,7 +310,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       const x = (i) => 30 + (640 * i) / (values.length - 1),
         y = (v) => 199 - (155 * (v - lo)) / span;
       $("#map").innerHTML =
-        `<h2>Температура · °C</h2><svg viewBox="0 0 700 260" width="100%">
+        `<h2>${t("Температура · °C", "Temperature · °C")}</h2><svg viewBox="0 0 700 260" width="100%">
         ${values
           .map(
             (

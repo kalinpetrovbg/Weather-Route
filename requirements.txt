@@ -1,3 +1,4 @@
 streamlit>=1.68,<2
 requests>=2.32,<3
 tzdata
+urllib3>=2,<3

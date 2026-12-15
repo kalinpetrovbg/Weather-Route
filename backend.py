@@ -6,6 +6,8 @@ from math import ceil, isfinite
 from zoneinfo import ZoneInfo
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 FIELDS = ("temperature_2m", "apparent_temperature", "relative_humidity_2m",
           "precipitation_probability", "wind_speed_10m", "weather_code")
@@ -17,8 +19,12 @@ class ForecastError(Exception):
 
 def fetch(url, **params):
     try:
-        response = requests.get(url, params=params, timeout=(5, 15),
-                                headers={"User-Agent": "WeatherRoute/1.0 (github.com/kalinpetrovbg/weather-forecast)"})
+        retries = Retry(total=1, allowed_methods={"GET"}, status_forcelist=(502, 503, 504),
+                        respect_retry_after_header=False)
+        with requests.Session() as session:
+            session.mount("https://", HTTPAdapter(max_retries=retries))
+            response = session.get(url, params=params, timeout=(6, 15),
+                                   headers={"User-Agent": "WeatherRoute/1.0 (github.com/kalinpetrovbg/weather-forecast)"})
         if response.status_code == 429:
             raise ForecastError("Достигнат е лимитът за заявки. Опитай по-късно.")
         response.raise_for_status()
@@ -28,9 +34,9 @@ def fetch(url, **params):
         raise ForecastError(f"Услугата за {service} не отговаря. Опитай отново.") from exc
 
 
-def cities(query):
+def cities(query, lang="bg"):
     data = fetch("https://geocoding-api.open-meteo.com/v1/search",
-                 name=query.strip(), count=8, language="bg")
+                 name=query.strip(), count=8, language=lang)
     return {
         ", ".join(dict.fromkeys(filter(None, [c["name"], c.get("admin1"), c.get("country")])))
         + f" ({c['latitude']:.2f}, {c['longitude']:.2f})":
@@ -40,9 +46,26 @@ def cities(query):
 
 
 def checkpoints(route):
+    """Retain every waypoint. Slice the road at annotation boundaries."""
+    offset = seconds = metres = 0
+    points = []
+    geometry = route["geometry"]["coordinates"]
+    for leg in route["legs"]:
+        size = len(leg["annotation"]["duration"])
+        segment = geometry[offset:offset + size + 1]
+        local = leg_points(segment, leg)
+        points.extend((pos, round(seconds + elapsed), metres / 1000 + km)
+                      for pos, elapsed, km in local[bool(points):])
+        offset += size
+        seconds += leg["duration"]
+        metres += leg["distance"]
+    if not points or offset != len(geometry) - 1:
+        raise ForecastError("Непълна геометрия на маршрута.")
+    return points
+
+
+def leg_points(path, leg):
     """Sample by driving time, retaining both endpoints and cumulative distance."""
-    path = route["geometry"]["coordinates"]
-    leg = route["legs"][0]
     annotation = leg["annotation"]
     times = list(accumulate(annotation["duration"], initial=0))
     distances = list(accumulate(annotation["distance"], initial=0))
@@ -57,17 +80,24 @@ def checkpoints(route):
              leg["distance"] * distances[i] / distances[-1] / 1000) for i in indices]
 
 
-def directions(start, end):
-    if start[:2] == end[:2]:
+def directions(start, end, stops=()):
+    places = (start, *stops, end)
+    if any(a[:2] == b[:2] for a, b in zip(places, places[1:])):
         raise ForecastError("Избери различни градове за начало и край.")
-    coords = ";".join(f"{lon},{lat}" for lon, lat, _ in (start, end))
+    coords = ";".join(f"{lon},{lat}" for lon, lat, _ in places)
     result = fetch("https://router.project-osrm.org/route/v1/driving/" + coords,
                    overview="full", geometries="geojson", annotations="duration,distance",
-                   radiuses="5000;5000")
+                   radiuses=";".join(["5000"] * len(places)), alternatives="true")
     if not result.get("routes"):
         raise ForecastError("Не е намерен автомобилен маршрут.")
-    route = result["routes"][0]
-    return route["geometry"]["coordinates"], checkpoints(route)
+    options = []
+    for route in result["routes"][:3]:
+        points = checkpoints(route)
+        boundaries = list(accumulate(leg["distance"] for leg in route["legs"]))[:-1]
+        via = [min(range(len(points)), key=lambda i: abs(points[i][2]*1000 - m))
+               for m in boundaries]
+        options.append((route["geometry"]["coordinates"], points, via))
+    return options
 
 
 def forecast(points):

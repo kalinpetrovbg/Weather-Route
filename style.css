@@ -727,3 +727,88 @@ footer {
     scroll-behavior: smooth;
   }
 }
+
+#weather {
+  font-size: 16px;
+}
+.actions,
+.via > div,
+#options {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.actions button,
+#options button {
+  border: 1px solid var(--line);
+  color: var(--soft);
+  padding: 9px 13px;
+}
+#options button[aria-pressed="true"],
+.actions button:hover {
+  background: #18383d;
+  color: var(--mint);
+  border-color: #30988b;
+}
+form {
+  flex-wrap: wrap;
+}
+.via {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+.via > div {
+  padding-top: 12px;
+}
+summary {
+  cursor: pointer;
+  color: var(--soft);
+  font-size: 14px;
+  padding-left: 12px;
+}
+#options:not(:empty) {
+  margin-top: 14px;
+  flex-wrap: wrap;
+  color: var(--soft);
+  font-size: 14px;
+}
+#options button {
+  font-weight: 500;
+}
+.field,
+.stats {
+  font-size: 14px;
+}
+#result {
+  margin-top: 16px;
+}
+@media (max-width: 740px) {
+  header {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 0;
+  }
+  .actions {
+    order: 1;
+  }
+  nav {
+    order: 2;
+    width: 100%;
+  }
+  nav button {
+    flex: 1;
+  }
+  .actions button {
+    padding: 7px 10px;
+  }
+  #options button {
+    width: 100%;
+    font-size: 13px;
+    padding: 8px 4px;
+  }
+  .stats,
+  .field {
+    font-size: 13px;
+  }
+}
