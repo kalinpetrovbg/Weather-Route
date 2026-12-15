@@ -1,0 +1,354 @@
+export default function render({ parentElement, data: d, setTriggerValue }) {
+  const root = parentElement.querySelector("#weather");
+  const $ = (sel) => root.querySelector(sel);
+  const esc = (value) =>
+    String(value ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll('"', "&quot;");
+  const icons = {
+    route:
+      "M5 19h11a4 4 0 0 0 0-8H8a3 3 0 0 1 0-6h10 M15 2l3 3-3 3 M3 19a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
+    city: "M2 21h20M4 21V8h7v13m0-16V3h8v18M7 12h1m-1 4h1m6-9h2m-2 4h2m-2 4h2",
+    pin: "M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 0-6 0 3 3 0 1 0 6 0",
+    from: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+    swap: "M3 8h17l-4-4M21 16H4l4 4",
+    clock: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2",
+    go: "M4 12h16m-6-6 6 6-6 6",
+    wind: "M2 8h10a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M3 16h10a3 3 0 1 1-3 3",
+    drop: "M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0c0-4-5-8-7-12Z",
+    rain: "M6 15a5 5 0 0 1 0-10 6 6 0 0 1 11 2 4 4 0 0 1 1 8M9 14l-2 6m6-6-2 6m6-6-2 6",
+    fit: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
+    back: "M15 6l-6 6 6 6",
+    next: "M9 6l6 6-6 6",
+    down: "M6 9l6 6 6-6",
+    car: "M3 17h18v-6l-2-6H5l-2 6v6m0-6h18M6 17v2m12-2v2M6 14h2m8 0h2",
+  };
+  const icon = (key) =>
+    `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[key]}"/></svg>`;
+  const rows = d.rows || [];
+  const val = (v, unit = "") => (v == null ? "—" : v + unit);
+  const hour = (row) => row["Час"].split(" ")[1];
+  const risk = (v) =>
+    v == null
+      ? "#9ca7ba"
+      : v >= 60
+        ? "#ff876f"
+        : v >= 30
+          ? "#ffcb71"
+          : "#51e5d1";
+  const field = (
+    key,
+    title,
+    ico,
+  ) => `<label class="field">${icon(ico)}<span>${title}
+    <input required maxlength="80" minlength="2" autocomplete="off" name="${key}" value="${esc(d[key])}"></span>
+    <div class="picker">${icon("down")}<select aria-label="${title} · населено място" name="${key}Choice">
+    ${(d[key + "List"] || []).map((s) => `<option ${s === d[key + "Choice"] ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></div></label>`;
+  root.innerHTML = `<header><div class="brand" aria-label="Weather Route"><svg width="40" height="40" viewBox="0 0 40 40">
+    <path d="M4 31 16 7Q20 0 24 7L36 31Q38 36 32 34L20 28 8 34Q2 36 4 31" fill="#52ebd4"/>
+    <path d="M20 12 20 28 32 34Z" fill="#128d9d"/><path d="M20 12 20 28 8 34Z" fill="#126574"/></svg>
+    Weather<span>Route</span></div>
+    <nav><button type="button" class="${d.city ? "" : "on"}">${icon("route")}Маршрут</button>
+    <button type="button" class="${d.city ? "on" : ""}">${icon("city")}Град</button></nav>
+    <div class="date">${new Intl.DateTimeFormat("bg", { day: "numeric", month: "long", year: "numeric", timeZone: d.zone || "UTC" }).format(new Date())}</div></header>
+    <form class="${d.city ? "city" : ""}">${field("origin", d.city ? "Град" : "От", "from")}
+    ${
+      d.city
+        ? ""
+        : `<button type="button" id="swap" aria-label="Размени градовете">${icon("swap")}</button>
+      ${field("destination", "До", "pin")}
+      <label class="field depart">${icon("clock")}<span>Тръгване
+      <select aria-label="Тръгване" name="depart"><option value="0">Сега</option>
+      ${(d.times || []).map(([v, s]) => `<option value="${v}" ${v === d.depart ? "selected" : ""}>${s}</option>`).join("")}</select></span>${icon("down")}</label>`
+    }
+    <button class="primary">${d.city ? "Прогноза" : "Покажи маршрута"} ${icon("go")}</button></form>
+    <div id="result"></div>
+    <footer>Прогноза от <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> · GeoNames　 /　 Маршрут от <a href="https://project-osrm.org/" target="_blank">OSRM</a></footer>`;
+  root
+    .querySelectorAll("input")
+    .forEach((input) => (input.onfocus = () => input.select()));
+  const form = $("form");
+  function send(city = d.city, swap = false) {
+    const params = {
+      origin: d.origin,
+      destination: d.destination,
+      depart: d.depart || 0,
+      destinationChoice: d.destinationChoice || "",
+      ...Object.fromEntries(new FormData(form)),
+      city,
+    };
+    for (const k of ["origin", "destination"])
+      if (params[k] !== d[k]) params[k + "Choice"] = "";
+    if (swap) {
+      for (const suffix of ["", "Choice"]) {
+        const k = "origin" + suffix,
+          j = "destination" + suffix;
+        [params[k], params[j]] = [params[j], params[k]];
+      }
+      params.depart = 0;
+    }
+    $(".primary").textContent = "Зареждане…";
+    setTriggerValue("submit", params);
+  }
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    send();
+  };
+  root
+    .querySelectorAll("nav button")
+    .forEach((b, i) => (b.onclick = () => send(!!i)));
+  if (!d.city) $("#swap").onclick = () => send(false, true);
+  root
+    .querySelectorAll(".picker select")
+    .forEach((s) => (s.onchange = () => send()));
+  if (d.error || !rows.length) {
+    $("#result").textContent = d.error || "Няма налични данни.";
+    return;
+  }
+  // Procedural weather artwork shares the same conditions as the forecast.
+  function art(r, id) {
+    const name = r["Време"],
+      snow = name.includes("Сняг"),
+      rain = /дъжд|ръмеж|буря/i.test(name);
+    const night = +hour(r).slice(0, 2) < 6 || +hour(r).slice(0, 2) >= 20;
+    const clear = name.includes("Ясно"),
+      sun = clear || name.includes("Разкъсана");
+    const cloud = "M36 88a22 22 0 0 1-2-44 32 32 0 0 1 61-1 23 23 0 1 1 4 45Z";
+    return `<svg class="art" viewBox="0 0 136 112" aria-hidden="true"><defs>
+    <linearGradient id="cloud${id}" x1=".26" y1=".04" x2=".68" y2="1">
+    <stop stop-color="#fff"/><stop offset=".34" stop-color="#cfedff"/><stop offset=".75" stop-color="#79aeff"/><stop offset="1" stop-color="#5360bc"/></linearGradient>
+    <radialGradient id="sun${id}" cx=".3" cy=".2" r=".8"><stop stop-color="#fffcc2"/><stop offset=".72" stop-color="#ffcd56"/><stop offset="1" stop-color="#ff9143"/></radialGradient></defs>
+    ${sun ? `<g transform="translate(${clear ? "68 55" : "94 33"}) scale(${clear ? 1.35 : 1})">${night ? '<path d="M12-28A30 30 0 1 0 31 9A27 27 0 0 1 12-28" fill="#fff6d8"/>' : `<circle r="26" fill="url(#sun${id})"/>`}</g>` : ""}
+    ${
+      clear
+        ? ""
+        : `<g transform="translate(0 ${rain || snow ? -7 : 6})"><path d="${cloud}" transform="translate(38 -8) scale(.74)" fill="url(#cloud${id})" opacity=".8"/>
+    <path d="${cloud}" fill="url(#cloud${id})" stroke="#dcf3ff" stroke-width=".8"/>
+    <path d="M17 59q10-21 34-6-21-19-34 6" fill="#fff" opacity=".55"/></g>`
+    }
+    ${rain || snow ? [41, 66, 91].map((x) => (snow ? `<circle cx="${x}" cy="95" r="5" fill="white"/>` : `<path d="M${x} 89l-6 13" stroke="#69ecff" stroke-width="6" stroke-linecap="round"/>`)).join("") : ""}</svg>`;
+  }
+  let selected = 0,
+    days = 2,
+    draw = () => {};
+  const details = () => {
+    const r = rows[selected];
+    $("#details").innerHTML =
+      `<div class="top"><b>${esc(r.name)}</b><div class="arrows">
+      <button aria-label="Предишна точка" ${selected === 0 ? "disabled" : ""}>${icon("back")}</button>
+      <button aria-label="Следваща точка" ${selected === rows.length - 1 ? "disabled" : ""}>${icon("next")}</button></div></div>
+      <small>${r["Час"]}</small>
+      <div class="sky">${art(r, "big")}<div><strong>${val(r["°C"], "°")}</strong>
+      <div class="condition">${r["Време"].replace(/^[^А-Яа-я]+ /, "")}</div></div></div>
+      <small>Усеща се като ${val(r["Усеща се °C"], "°C")}</small>
+      <div class="stats">${[
+        ["rain", "Валеж", "Валеж %", "%"],
+        ["wind", "Вятър", "Вятър км/ч", " км/ч"],
+        ["drop", "Влажност", "Влажност %", "%"],
+      ]
+        .map(
+          ([i, title, k, u]) =>
+            `<div>${icon(i)}${title}<b>${val(r[k], u)}</b></div>`,
+        )
+        .join("")}</div>`;
+    root
+      .querySelectorAll(".arrows button")
+      .forEach((b, i) => (b.onclick = () => choose(selected + (i ? 1 : -1))));
+  };
+  function choose(i) {
+    selected = i;
+    details();
+    if (d.city) draw();
+    else
+      root.querySelectorAll(".pin").forEach((pin, n) => {
+        pin.classList.toggle("current", n === i);
+        pin.setAttribute("aria-pressed", String(n === i));
+      });
+    root
+      .querySelectorAll(".stop")
+      .forEach((el, n) => el.classList.toggle("active", n === i));
+    const active = $(".stop.active");
+    if (active)
+      $("#track").scrollLeft =
+        active.offsetLeft - ($("#track").clientWidth - active.offsetWidth) / 2;
+  }
+  const last = rows.at(-1);
+  $("#result").innerHTML =
+    `<div class="headline"><h1>${esc(rows[0].name)}${d.city ? "" : icon("go") + esc(last.name)}</h1>
+    ${
+      d.city
+        ? '<select id="days" aria-label="Дни"><option value="1">1 ден</option><option value="2" selected>2 дни</option><option value="3">3 дни</option><option value="4">4 дни</option><option value="5">5 дни</option></select>'
+        : `<div class="facts">${icon("car")} ${d.distance} км <i></i> ${d.duration} <i></i> ${icon("clock")} ${hour(last)} <small>пристигане</small></div>`
+    }</div>
+    <div class="layout"><div id="map">${
+      d.city
+        ? ""
+        : `<div id="scene"></div>
+      <div class="tools"><button aria-label="Приближи">+</button><button aria-label="Отдалечи">−</button><button aria-label="Покажи целия маршрут">${icon("fit")}</button></div>
+      <div class="credits"><a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a></div>`
+    }</div>
+    <section id="details"></section></div>
+    <div class="sub"><h2>${d.city ? "По часове" : "Прогноза по маршрута"}</h2><small>${d.city ? d.zone : rows.length + " точки"}</small></div>
+    <div id="track" aria-label="Прогнози"></div>
+    ${
+      d.city
+        ? ""
+        : `<div class="later"><div><h2>Кога да тръгна?</h2><small>Максимална вероятност за валеж по пътя</small></div>
+    ${d.later.map(([t, v]) => `<div>${t} <b style="color:${risk(v)}">${val(v, "%")}</b></div>`).join("")}</div>
+    <p>Часовете са местни. Прогнозата е за най-близкия кръгъл час. Времето за път е без трафик на живо и почивки.</p>`
+    }`;
+  function timeline() {
+    const list = d.city ? rows.slice(0, days * 24) : rows;
+    $("#track").innerHTML = list
+      .map(
+        (r, i) => `<button class="stop" data-i="${i}">
+      <small>${d.city ? r["Час"].slice(0, 5) : esc(r.name)}</small><b>${hour(r)}</b>
+      <div>${art(r, i)}${val(r["°C"], "°")}</div>
+      <small style="color:${risk(r["Валеж %"])}">${icon("drop")}${val(r["Валеж %"], "%")}</small></button>`,
+      )
+      .join("");
+    root
+      .querySelectorAll(".stop")
+      .forEach((b, i) => (b.onclick = () => choose(i)));
+  }
+  timeline();
+  if (d.city) {
+    draw = () => {
+      const values = rows.slice(0, days * 24).map((r) => r["°C"]);
+      const good = values.filter((v) => v != null);
+      const lo = Math.min(...good),
+        span = Math.max(1, Math.max(...good) - lo);
+      const x = (i) => 30 + (640 * i) / (values.length - 1),
+        y = (v) => 199 - (155 * (v - lo)) / span;
+      $("#map").innerHTML =
+        `<h2>Температура · °C</h2><svg viewBox="0 0 700 260" width="100%">
+        ${values
+          .map(
+            (
+              v,
+              i,
+            ) => `${i % (days * 3) === 0 ? `<text x="${x(i)}" y="243" fill="#b9c9de" text-anchor="middle" font-size="16">${hour(rows[i])}</text>` : ""}
+        ${
+          v == null
+            ? ""
+            : `${i && values[i - 1] != null ? `<line stroke="#51e5d1" stroke-width="3" x1="${x(i - 1)}" y1="${y(values[i - 1])}" x2="${x(i)}" y2="${y(v)}"/>` : ""}
+        ${i === selected || i % (days * 4) === 0 ? `<text x="${x(i)}" y="${y(v) - 16}" fill="white" text-anchor="middle" font-size="18">${v}°</text>` : ""}
+        <circle data-index="${i}" cx="${x(i)}" cy="${y(v)}" r="${selected === i ? 7 : 3}" fill="${selected === i ? "white" : "#51e5d1"}"/>`
+        }`,
+          )
+          .join("")}</svg>`;
+      root
+        .querySelectorAll("[data-index]")
+        .forEach((n) => (n.onclick = () => choose(+n.dataset.index)));
+    };
+    $("#days").onchange = (e) => {
+      days = +e.target.value;
+      timeline();
+      choose(0);
+    };
+    choose(0);
+    return;
+  }
+  // Normalized Web Mercator. Fit the full road on each viewport resize.
+  const project = ([lon, lat]) => [
+    (lon + 180) / 360,
+    (1 -
+      Math.asinh(Math.tan((Math.min(85, Math.max(-85, lat)) * Math.PI) / 180)) /
+        Math.PI) /
+      2,
+  ];
+  const path = d.path.map(project),
+    scene = $("#scene");
+  let left = 1,
+    right = 0,
+    top = 1,
+    bottom = 0;
+  for (const [x, y] of path) {
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+  }
+  let zoom = 0,
+    dx = 0,
+    dy = 0;
+  draw = () => {
+    const w = scene.clientWidth,
+      h = scene.clientHeight;
+    if (!w || !h) return;
+    const scale = Math.min(
+      2 ** 22,
+      Math.min((w - 126) / (right - left), (h - 120) / (bottom - top)) *
+        2 ** zoom,
+    );
+    if (scale <= 0) return;
+    const z = Math.max(0, Math.min(18, Math.ceil(Math.log2(scale / 256)))),
+      size = scale / 2 ** z;
+    const ox = w / 2 - ((left + right) * scale) / 2 + dx,
+      oy = h / 2 - ((top + bottom) * scale) / 2 + dy;
+    const screen = ([x, y]) => [
+      (ox + x * scale).toFixed(1),
+      (oy + y * scale).toFixed(1),
+    ];
+    let tiles = "";
+    for (let i = Math.floor(-ox / size); i < (w - ox) / size; i++)
+      for (let j = Math.floor(-oy / size); j < (h - oy) / size; j++) {
+        if (j < 0 || j >= 2 ** z) continue;
+        tiles += `<img draggable="false" alt="" src="https://tile.openstreetmap.org/${z}/${(i + 2 ** z) % 2 ** z}/${j}.png" style="left:${ox + i * size}px;top:${oy + j * size}px;width:${size + 0.5}px;height:${size + 0.5}px">`;
+      }
+    scene.innerHTML =
+      `<div class="tiles">${tiles}</div><svg class="line" width="100%" height="100%"><polyline points="${path.map(screen).join(" ")}" fill="none" stroke="#44ffe0" stroke-width="4" stroke-linejoin="round"/></svg>` +
+      rows
+        .map((r, i) => {
+          const [x, y] = screen(project(r.pos));
+          return `<button aria-label="${esc(r.name)} ${hour(r)}" aria-pressed="${i === selected}" class="pin ${i === selected ? "current" : ""}" data-id="${i}" style="left:${x}px;top:${y}px;--risk:${risk(r["Валеж %"])}">${i + 1}
+          <span>${i === 0 || i === rows.length - 1 ? esc(r.name) + " " : ""}${val(r["°C"], "°")}</span></button>`;
+        })
+        .join("");
+    scene
+      .querySelectorAll(".pin")
+      .forEach((b, i) => (b.onclick = () => choose(i)));
+  };
+  root.querySelectorAll(".tools button").forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        if (i === 2) {
+          zoom = dx = dy = 0;
+        } else {
+          const next = Math.max(-1, Math.min(4, zoom + (i ? -1 : 1)));
+          dx *= 2 ** (next - zoom);
+          dy *= 2 ** (next - zoom);
+          zoom = next;
+        }
+        draw();
+      }),
+  );
+  let frame = 0;
+  function queueDraw() {
+    if (!frame)
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        draw();
+      });
+  }
+  scene.onpointerdown = (e) => {
+    if (e.target.closest("button")) return;
+    scene.setPointerCapture(e.pointerId);
+    const x = e.clientX - dx,
+      y = e.clientY - dy;
+    scene.onpointermove = (p) => {
+      dx = p.clientX - x;
+      dy = p.clientY - y;
+      queueDraw();
+    };
+  };
+  scene.onlostpointercapture = () => (scene.onpointermove = null);
+  choose(0);
+  const observer = new ResizeObserver(queueDraw);
+  observer.observe(scene);
+  return () => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+  };
+}
