@@ -2,12 +2,23 @@
 import render from "./dashboard.js";
 const cache = new Map();
 const now = () => Math.floor(Date.now() / 1000);
-async function get(url, params, ttl = 900) {
+export async function get(url, params, ttl = 900, transport = fetch) {
   const key = url + "?" + new URLSearchParams(params);
   if (cache.get(key)?.until > now()) return cache.get(key).value;
-  const res = await fetch(key, { signal: AbortSignal.timeout(18000) });
-  if (!res.ok) throw Error(res.status);
-  const value = await res.json();
+  let res;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      res = await transport(key, { signal: AbortSignal.timeout(10000) });
+    } catch (error) {
+      if (attempt === 1) throw Error("unavailable", { cause: error });
+      continue;
+    }
+    if (res.ok) break;
+    if (res.status === 429) throw Error("rate");
+    if (attempt === 1 || ![502, 503, 504].includes(res.status))
+      throw Error("unavailable");
+  }
+  const value = await res.json().catch(() => { throw Error("data"); });
   if (cache.size >= 50) cache.delete(cache.keys().next().value);
   cache.set(key, { value, until: now() + ttl });
   return value;
@@ -20,7 +31,9 @@ async function resolve(d, key) {
     { name, count: 8, language: /[А-я]/.test(name) ? "bg" : d.lang },
     86400,
   );
-  const places = results.filter((p) => p.timezone);
+  const places = results.filter((p) => p.timezone && typeof p.name === "string" &&
+    Number.isFinite(p.latitude) && Math.abs(p.latitude) <= 90 &&
+    Number.isFinite(p.longitude) && Math.abs(p.longitude) <= 180);
   if (!places.length) throw Error("city");
   const labels = places.map(
     (p) =>
@@ -42,7 +55,12 @@ async function resolve(d, key) {
   const p = places[idx];
   return { pos: [p.longitude, p.latitude], name: p.name, zone: p.timezone };
 }
-function routePoints(route, places) {
+export function routePoints(route, places) {
+  const geometry = route.geometry?.coordinates;
+  if (!Array.isArray(geometry) || route.legs?.length !== places.length - 1 ||
+      geometry.some(p => !Array.isArray(p) || p.length !== 2 ||
+        !p.every(Number.isFinite) || Math.abs(p[0]) > 180 || Math.abs(p[1]) > 90))
+    throw Error("route");
   let offset = 0,
     elapsed = 0,
     dist = 0;
@@ -50,11 +68,18 @@ function routePoints(route, places) {
   route.legs.forEach((leg, j) => {
     const a = leg.annotation,
       count = Math.min(9, Math.ceil(leg.duration / 2700));
-    if (!count) throw Error("route");
+    if (!count || !Number.isFinite(leg.duration) || leg.duration <= 0 ||
+        !Number.isFinite(leg.distance) || leg.distance <= 0 ||
+        !Array.isArray(a?.duration) || !Array.isArray(a?.distance) ||
+        a.duration.length !== a.distance.length || !a.duration.length ||
+        offset + a.duration.length >= geometry.length ||
+        [...a.duration, ...a.distance].some(v => !Number.isFinite(v) || v < 0))
+      throw Error("route");
     let t = 0,
       m = 0,
       next = 1;
     const total = a.duration.reduce((acc, x) => acc + x, 0);
+    if (total <= 0) throw Error("route");
     function point(i, name) {
       points.push({
         pos: route.geometry.coordinates[offset + i],
@@ -76,6 +101,7 @@ function routePoints(route, places) {
     dist += leg.distance;
     offset += a.duration.length;
   });
+  if (offset !== geometry.length - 1 || !points.length) throw Error("route");
   return points;
 }
 const keys = [
@@ -101,9 +127,10 @@ async function forecasts(points) {
       timeformat: "unixtime",
       timezone: "auto",
     });
-    batch.forEach((pos, i) =>
-      out.set(String(pos), Array.isArray(result) ? result[i] : result),
-    );
+    const series = Array.isArray(result) ? result : [result];
+    if (series.length !== batch.length) throw Error("data");
+    series.forEach(validateForecast);
+    batch.forEach((pos, i) => out.set(String(pos), series[i]));
   }
   return out;
 }
@@ -127,21 +154,40 @@ function clock(t, zone) {
     .replace("/", ".")
     .replace(",", "");
 }
-function condition(c) {
+export function condition(c) {
   if (c == null) return "—";
   if (c === 0) return "Ясно";
-  if (c <= 2) return "Разкъсана облачност";
+  if ([1, 2].includes(c)) return "Разкъсана облачност";
   if (c === 3) return "Облачно";
-  if (c <= 48) return "Мъгла";
+  if ([45, 48].includes(c)) return "Мъгла";
   if ([56, 57, 66, 67].includes(c)) return "Леден дъжд";
-  if (c <= 55) return "Ръмеж";
-  if (c <= 65 || [80, 81, 82].includes(c)) return "Дъжд";
-  if (c <= 86) return "Сняг";
-  return "Буря";
+  if ([51, 53, 55].includes(c)) return "Ръмеж";
+  if ([61, 63, 65, 80, 81, 82].includes(c)) return "Дъжд";
+  if ([71, 73, 75, 77, 85, 86].includes(c)) return "Сняг";
+  if ([95, 96, 99].includes(c)) return "Буря";
+  return "—";
 }
-function reading(report, stamp) {
-  const h = report.hourly;
-  const i = Math.ceil((stamp - h.time[0]) / 3600 - 0.5);
+export function validateForecast(report) {
+  const h = report?.hourly;
+  if (!Array.isArray(h?.time) || !h.time.length ||
+      h.time.some((v, i) => !Number.isFinite(v) || (i > 0 && v <= h.time[i - 1])) ||
+      keys.some(k => !Array.isArray(h[k]) || h[k].length !== h.time.length ||
+        h[k].some(v => v !== null && !Number.isFinite(v))))
+    throw Error("data");
+  try { clock(h.time[0], report.timezone); } catch { throw Error("data"); }
+  if (typeof report.timezone !== "string" || !report.timezone) throw Error("data");
+}
+export function reading(report, stamp) {
+  const h = report?.hourly;
+  if (!h?.time?.length || !Number.isFinite(stamp)) throw Error("data");
+  let lo = 0, hi = h.time.length;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (h.time[mid] < stamp) lo = mid + 1;
+    else hi = mid;
+  }
+  const i = lo > 0 && (lo === h.time.length ||
+    stamp - h.time[lo - 1] <= h.time[lo] - stamp) ? lo - 1 : lo;
   if (h.time[i] == null || Math.abs(h.time[i] - stamp) > 1800)
     throw Error("range");
   const [temp, feels, rh, rain, wind, code] = keys.map((k) => h[k][i]);
@@ -169,6 +215,7 @@ async function plan(d) {
     d.rows = report.hourly.time
       .filter((t) => t > start - 3600 && t <= start + 119 * 3600)
       .map((t) => ({ ...reading(report, t), name: origin.name }));
+    if (!d.rows.length) throw Error("range");
     return;
   }
   const stops = await Promise.all(
@@ -236,14 +283,14 @@ async function show(params) {
   if (params.refresh) cache.clear();
   const sequence = ++request;
   const d = {
-    lang: params.lang === "en" ? "en" : "bg",
+    lang: params.lang === "bg" ? "bg" : "en",
     city: String(params.city) === "true",
     alt: [1, 2].includes(+params.alt) ? +params.alt : 0,
     depart: Number.isSafeInteger(+params.depart) ? +params.depart : 0,
   };
   for (const [k, v] of Object.entries({
-    origin: "София",
-    destination: "Бургас",
+    origin: d.lang === "bg" ? "София" : "Sofia",
+    destination: d.lang === "bg" ? "Бургас" : "Burgas",
     via1: "",
     via2: "",
   })) {
@@ -260,7 +307,9 @@ async function show(params) {
       city: ["Провери имената на градовете.", "Check the city names."],
       same: ["Избери различни градове.", "Choose different locations."],
       range: ["Избери по-ранно тръгване.", "Choose an earlier departure."],
-      route: ["Няма маршрут.", "No route available."],
+      route: ["Няма маршрут или данните за него са непълни.", "No route available or route data is incomplete."],
+      rate: ["Достигнат е лимитът за заявки. Опитай по-късно.", "Rate limit reached. Try again later."],
+      data: ["Непълни данни за времето. Опитай отново.", "Incomplete weather data. Please try again."],
     };
     [d.error, d.errorEN] = errors[e.message] || [
       "Временна грешка. Опитай отново.",
@@ -276,9 +325,10 @@ async function show(params) {
     setTriggerValue: (_, p) => show(p),
   });
 }
-const initial = Object.fromEntries(new URLSearchParams(location.search));
-if (location.origin === "https://appassets.androidplatform.net") {
-  initial.lang = localStorage.getItem("weather-route.lang") ||
-    (navigator.language.startsWith("bg") ? "bg" : "en");
+if (typeof document !== "undefined") {
+  const initial = Object.fromEntries(new URLSearchParams(location.search));
+  if (location.origin === "https://appassets.androidplatform.net") {
+    initial.lang = initial.lang || localStorage.getItem("weather-route.lang") || "en";
+  }
+  show(initial);
 }
-show(initial);

@@ -3,13 +3,15 @@
 [![Tests](https://github.com/kalinpetrovbg/Weather-Route/actions/workflows/tests.yml/badge.svg)](https://github.com/kalinpetrovbg/Weather-Route/actions/workflows/tests.yml)
 [**Open the live demo**](https://kalinpetrovbg.github.io/Weather-Route/) · [English demo](https://kalinpetrovbg.github.io/Weather-Route/?lang=en&origin=Sofia&destination=Burgas) · [На български](#на-български)
 
+English is the default interface language on the web and Android; Bulgarian is available via the BG toggle. City suggestions support Latin and Cyrillic queries.
+
 What will the weather be like **when you get there**? Pick a road trip, compare available routes, and see the forecast at your estimated arrival time along the way.
 
 ![Weather Route desktop dashboard with alternative routes and forecasts](docs/dashboard.png)
 
 ## Try a trip
 
-1. Open [Sofia → Plovdiv → Stara Zagora → Burgas](https://kalinpetrovbg.github.io/Weather-Route/?lang=en&origin=Sofia&via1=Plovdiv&via2=Stara%20Zagora&destination=Burgas). Use the dropdown beside a city to disambiguate a location.
+1. Open [Sofia → Plovdiv → Stara Zagora → Burgas](https://kalinpetrovbg.github.io/Weather-Route/?lang=en&origin=Sofia&via1=Plovdiv&via2=Stara%20Zagora&destination=Burgas). Type at least three characters in any location field to see city suggestions; select with touch, mouse or arrow keys and Enter. Use the dropdown beside a city to disambiguate a location.
 2. Select a departure in the next five days. Times are local to the departure city.
 3. Compare distance, driving time and peak precipitation probability when the routing service returns alternatives. Select a marker or forecast card for local conditions.
 4. Check the impact of leaving one or two hours later. **Share** copies a link to the current plan. A past departure falls back to now. Weather and routing data refresh when the link opens.
@@ -47,7 +49,16 @@ python -m pip install -r requirements.txt
 python -m streamlit run main.py
 ```
 
-Open [localhost:8501](http://localhost:8501). Run `python -m unittest -v` for offline tests. GitHub Actions also checks Python and JavaScript syntax on pushes and pull requests.
+Open [localhost:8501](http://localhost:8501). Run `python -m unittest -v` for offline tests. GitHub Actions checks Python and JavaScript syntax and runs offline JavaScript functional tests plus mocked Playwright browser tests (desktop and mobile) before Pages deployment.
+
+For browser testing (Node.js 24 and Python 3):
+```sh
+npm install
+npm test
+npx playwright install chromium
+npm run test:e2e
+```
+See [reliability analysis and test matrix](docs/reliability.md). The browser tests simulate API responses; they do not measure live provider uptime or validate the native Android shell.
 
 ## How it works
 
@@ -72,6 +83,6 @@ Shared URLs include the selected locations and trip settings. Use the public dem
 
 ## На български
 
-[Отвори Weather Route](https://kalinpetrovbg.github.io/Weather-Route/). Въведи начална и крайна точка и до две междинни спирки. Избери час на тръгване и натисни **Покажи маршрута**. При налични алтернативи можеш да ги сравниш по километри, време и вероятност за валеж.
+[Отвори Weather Route на български](https://kalinpetrovbg.github.io/Weather-Route/?lang=bg). Въведи начална и крайна точка и до две междинни спирки. Избери час на тръгване и натисни **Покажи маршрута**. При налични алтернативи можеш да ги сравниш по километри, време и вероятност за валеж.
 
 Избери точка на картата, за да видиш местния час и прогнозата при преминаване. **Сподели** копира адрес с настройките на пътуването. За връзка, която работи извън твоя компютър, използвай публичната версия. В раздел **Град** има почасова прогноза за един до пет дни.
