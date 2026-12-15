@@ -18,6 +18,19 @@ What will the weather be like **when you get there**? Pick a road trip, compare 
 | --- | --- |
 | ![Selecting successive weather points](docs/route.gif) | <img src="docs/mobile.png" width="285" alt="Mobile forecast for Burgas"> |
 
+## Android
+
+The [Android project](android/) packages the bilingual planner with local favorites and Android sharing. No location permission is requested. See the [privacy policy](https://kalinpetrovbg.github.io/Weather-Route/privacy.html).
+
+To build a test APK, install JDK 21, Android SDK Platform 36 and Build Tools 35.0.0, set `ANDROID_HOME`, then run:
+
+```sh
+cd android
+./gradlew :app:assembleDebug :app:lintDebug
+```
+
+On Windows use `gradlew.bat`. The output is `app/build/outputs/apk/debug/app-debug.apk`. For release signing, set `WR_STORE` to an external keystore with alias `upload` and provide `WR_PASS` through the environment. Without these values `:app:bundleRelease` produces an unsigned AAB. Never commit signing material.
+
 ## Run locally
 
 Python 3.11+ and internet access. No database or API keys are required.
@@ -45,7 +58,7 @@ Open [localhost:8501](http://localhost:8501). Run `python -m unittest -v` for of
 | `dashboard.js` + `style.css` | Shared responsive map, charts, bilingual controls and share links |
 | `index.html` + `demo.js` | Static browser deployment that queries the providers directly |
 
-To run the static demo, serve **only** the four frontend files in a clean directory with a local HTTP server. After tests pass on a push to `main`, GitHub Actions publishes `index.html`, `demo.js`, `dashboard.js` and `style.css` to GitHub Pages. Pull requests run checks only.
+To run the static demo, serve **only** the four frontend files and privacy.html in a clean directory with a local HTTP server. After tests pass on a push to `main`, GitHub Actions publishes `index.html`, `demo.js`, `dashboard.js`, `style.css` and `privacy.html` to GitHub Pages. Pull requests run checks only.
 
 OSRM supplies per-segment durations. The app samples each leg about every 45 minutes, up to 10 points per leg, keeping each waypoint once. It matches arrival timestamps to the nearest forecast hour, then displays local time at each point. The highest precipitation probability is a maximum across samples, not the probability of rain anywhere on the trip.
 

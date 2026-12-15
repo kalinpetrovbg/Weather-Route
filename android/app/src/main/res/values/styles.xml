@@ -1,0 +1,8 @@
+<resources>
+    <color name="night">#080E19</color>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:colorAccent">#51E5D1</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>

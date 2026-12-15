@@ -19,6 +19,7 @@ jobs:
       - run: python -m compileall -q main.py backend.py
       - run: node --check dashboard.js
       - run: node --check demo.js
+      - run: node --check android/app/src/main/assets/mobile.js
 
   deploy:
     needs: verify
@@ -41,7 +42,7 @@ jobs:
       - name: Prepare static site
         run: |
           mkdir _site
-          cp index.html demo.js dashboard.js style.css _site/
+          cp index.html demo.js dashboard.js style.css privacy.html _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

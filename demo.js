@@ -233,6 +233,7 @@ async function plan(d) {
 let cleanup,
   request = 0;
 async function show(params) {
+  if (params.refresh) cache.clear();
   const sequence = ++request;
   const d = {
     lang: params.lang === "en" ? "en" : "bg",
@@ -249,7 +250,10 @@ async function show(params) {
     d[k] = (params[k] ?? v).slice(0, 80);
     d[k + "Choice"] = (params[k + "Choice"] || "").slice(0, 250);
   }
-  try {
+  if (location.origin === "https://appassets.androidplatform.net" && !navigator.onLine) {
+    d.error = "Няма интернет. Включи връзката и натисни Обнови.";
+    d.errorEN = "Offline. Reconnect and tap Refresh.";
+  } else try {
     await plan(d);
   } catch (e) {
     const errors = {
@@ -272,4 +276,9 @@ async function show(params) {
     setTriggerValue: (_, p) => show(p),
   });
 }
-show(Object.fromEntries(new URLSearchParams(location.search)));
+const initial = Object.fromEntries(new URLSearchParams(location.search));
+if (location.origin === "https://appassets.androidplatform.net") {
+  initial.lang = localStorage.getItem("weather-route.lang") ||
+    (navigator.language.startsWith("bg") ? "bg" : "en");
+}
+show(initial);

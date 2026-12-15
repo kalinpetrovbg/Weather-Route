@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application' version '8.11.2'
+}
+
+android {
+    namespace 'io.github.kalinpetrovbg.weatherroute'
+    compileSdk 36
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    defaultConfig {
+        applicationId 'io.github.kalinpetrovbg.weatherroute'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+    signingConfigs {
+        if (System.getenv('WR_STORE')) {
+            upload {
+                storeFile file(System.getenv('WR_STORE'))
+                storePassword System.getenv('WR_PASS')
+                keyAlias 'upload'
+                keyPassword System.getenv('WR_PASS')
+            }
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.debug' }
+        release {
+            if (System.getenv('WR_STORE')) signingConfig signingConfigs.upload
+        }
+    }
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('weatherAssets')
+}
+
+tasks.register('copyWeather', Sync) {
+    from('../..') { include 'index.html', 'demo.js', 'dashboard.js', 'style.css', 'privacy.html' }
+    filesMatching('index.html') {
+        filter { line -> line.replace('<script type="module" src="./demo.js">',
+            '<script type="module" src="./mobile.js"></script><script type="module" src="./demo.js">') }
+    }
+    into layout.buildDirectory.dir('weatherAssets')
+}
+preBuild.dependsOn copyWeather

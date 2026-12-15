@@ -141,6 +141,10 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       if (value && value !== "0") url.searchParams.set(key, value);
     }
     try {
+      if (location.origin === "https://appassets.androidplatform.net") {
+        location.assign("/share" + url.search);
+        return;
+      }
       await navigator.clipboard.writeText(url.href);
       $("#share").textContent = t("Копирано", "Copied");
       setTimeout(() => ($("#share").textContent = t("Сподели", "Share")), 1800);
@@ -148,6 +152,11 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       window.prompt(t("Копирай адреса", "Copy link"), url.href);
     }
   };
+  if (location.origin === "https://appassets.androidplatform.net") {
+    window.dispatchEvent(new CustomEvent("weather-render", {
+      detail: { data: d, open: (params) => setTriggerValue("submit", params) },
+    }));
+  }
   form.onsubmit = (e) => {
     e.preventDefault();
     send();
