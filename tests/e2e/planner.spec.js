@@ -8,8 +8,10 @@ let state;
 test.beforeEach(async({page})=>{
   state={rate:false,empty:false,noRoute:false,requests:0};
   await page.route("https://geocoding-api.open-meteo.com/**",async r=>{
-    const p=places[new URL(r.request().url()).searchParams.get("name")];
-    await r.fulfill({json:{results:p?[p]:[]}});
+    const name=new URL(r.request().url()).searchParams.get("name");
+    const burgas={...places.Burgas,name:"Бургас",admin1:"Бургас",country:"България"};
+    const p=places[name] || (name==="Бургас"?burgas:null);
+    await r.fulfill({json:{results:name==="Бур"?[burgas,{name:"Буря",admin1:"Габрово",country:"България",latitude:43,longitude:25,timezone:"Europe/Sofia"}]:p?[p]:[]}});
   });
   await page.route("https://router.project-osrm.org/**",async r=>{
     const coords=new URL(r.request().url()).pathname.split("/").at(-1).split(";").map(x=>x.split(",").map(Number));
@@ -82,4 +84,36 @@ test("malformed weather and mobile layout",async({page})=>{
   await page.getByRole("button",{name:"Retry",exact:true}).click();
   await expect(page.locator("h1")).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1)).toBeTruthy();
+});
+
+test("Cyrillic autocomplete at three characters and keyboard selection",async({page})=>{
+  await open(page);
+  await expect(page.locator("h1")).toHaveText("SofiaBurgas");
+  const input=page.locator('input[name="destination"]');
+  await input.fill("Бу");
+  await expect(input).toHaveAttribute("aria-expanded","false");
+  await input.fill("Бур");
+  await expect(page.locator("#suggest-destination [role=option]")).toHaveCount(2);
+  await expect(page.locator("#suggest-destination")).toContainText("Бургас");
+  await input.press("ArrowDown");
+  await input.press("Enter");
+  await expect(input).toHaveValue("Бургас");
+  await expect(input).toHaveAttribute("aria-expanded","false");
+  await page.getByRole("button",{name:"Show route"}).click();
+  await expect(page.locator("h1")).toHaveText("SofiaБургас");
+});
+test("autocomplete mouse or touch selection, escape and manual entry",async({page})=>{
+  await open(page);
+  await expect(page.locator("h1")).toBeVisible();
+  const input=page.locator('input[name="destination"]');
+  await input.fill("Бур");
+  await expect(page.locator("#suggest-destination [role=option]")).toHaveCount(2);
+  await input.press("Escape");
+  await expect(input).toHaveAttribute("aria-expanded","false");
+  await input.fill("Бур");
+  // Filling the same value may not dispatch an input event; vary it explicitly.
+  await input.fill("Бу");
+  await input.fill("Бур");
+  await page.locator("#suggest-destination [role=option]").first().click();
+  await expect(input).toHaveValue("Бургас");
 });

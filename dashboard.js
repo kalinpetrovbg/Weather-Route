@@ -59,12 +59,15 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
         : v >= 30
           ? "#ffcb71"
           : "#51e5d1";
+  const selectedPlaces = new Map();
+  const suggestionsCache = new Map();
   const field = (
     key,
     title,
     ico,
   ) => `<label class="field">${icon(ico)}<span>${title}
-    <input ${key.startsWith("via") ? "" : "required"} maxlength="80" minlength="2" autocomplete="off" name="${key}" value="${esc(d[key])}"></span>
+    <input ${key.startsWith("via") ? "" : "required"} maxlength="80" minlength="2" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest-${key}" name="${key}" value="${esc(d[key])}">
+    <div class="suggestions" id="suggest-${key}" role="listbox" hidden></div></span>
     <div class="picker">${icon("down")}<select aria-label="${title} · ${t("населено място", "location")}" name="${key}Choice">
     ${(d[key + "List"] || []).map((s) => `<option ${s === d[key + "Choice"] ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></div></label>`;
   root.innerHTML = `<header><div class="brand" aria-label="Weather Route"><svg width="40" height="40" viewBox="0 0 40 40">
@@ -93,6 +96,112 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     .querySelectorAll("input")
     .forEach((input) => (input.onfocus = () => input.select()));
   const form = $("form");
+  // Suggestions are progressive enhancement: manual city entry remains available.
+  for (const input of root.querySelectorAll("input[role=combobox]")) {
+    const key = input.name, menu = $("#suggest-" + key);
+    let timer, controller, sequence = 0, items = [], active = -1;
+    const close = () => {
+      clearTimeout(timer);
+      controller?.abort();
+      sequence++;
+      items = [];
+      active = -1;
+      menu.hidden = true;
+      menu.replaceChildren();
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+    };
+    const highlight = index => {
+      active = index;
+      for (const [i, el] of Array.from(menu.children).entries())
+        el.setAttribute("aria-selected", String(i === index));
+      const el = menu.children[index];
+      if (el) {
+        input.setAttribute("aria-activedescendant", el.id);
+        el.scrollIntoView({ block: "nearest" });
+      }
+    };
+    const choosePlace = place => {
+      input.value = place.name;
+      selectedPlaces.set(key, { name: place.name, label: place.label });
+      const select = form.elements.namedItem(key + "Choice");
+      select.replaceChildren(new Option(place.label, place.label, true, true));
+      close();
+      input.focus();
+    };
+    const display = list => {
+      items = list;
+      menu.replaceChildren();
+      active = -1;
+      input.removeAttribute("aria-activedescendant");
+      for (const [i, place] of list.entries()) {
+        const option = document.createElement("div");
+        option.id = menu.id + "-" + i;
+        option.setAttribute("role", "option");
+        option.setAttribute("aria-selected", "false");
+        const name = document.createElement("strong");
+        name.textContent = place.name;
+        const region = document.createElement("small");
+        region.textContent = place.region || place.coords;
+        option.append(name, region);
+        option.onpointerdown = event => event.preventDefault();
+        option.onclick = () => choosePlace(place);
+        menu.append(option);
+      }
+      menu.hidden = !list.length;
+      input.setAttribute("aria-expanded", String(!!list.length));
+    };
+    input.addEventListener("input", () => {
+      close();
+      selectedPlaces.delete(key);
+      const query = input.value.trim();
+      if (Array.from(query).length < 3) return;
+      const id = sequence;
+      const language = /[А-я]/.test(query) ? "bg" : d.lang;
+      const cacheKey = language + ":" + query.toLocaleLowerCase();
+      timer = setTimeout(async () => {
+        try {
+          let list = suggestionsCache.get(cacheKey);
+          if (!list) {
+            controller = new AbortController();
+            const url = "https://geocoding-api.open-meteo.com/v1/search?" +
+              new URLSearchParams({ name: query, count: 8, language });
+            const response = await fetch(url, { signal: AbortSignal.any([
+              controller.signal, AbortSignal.timeout(6000)
+            ]) });
+            if (!response.ok) return;
+            const data = await response.json();
+            list = (data.results || []).filter(p => p.timezone &&
+              typeof p.name === "string" && Number.isFinite(p.latitude) &&
+              Number.isFinite(p.longitude)).map(p => {
+              const region = [...new Set([p.admin1, p.country].filter(Boolean))]
+                .filter(s => s !== p.name).join(", ");
+              const coords = p.latitude.toFixed(2) + ", " + p.longitude.toFixed(2);
+              return { name: p.name, region, coords,
+                label: [...new Set([p.name, p.admin1, p.country].filter(Boolean))].join(", ") +
+                  " (" + coords + ")" };
+            });
+            if (suggestionsCache.size >= 50) suggestionsCache.delete(suggestionsCache.keys().next().value);
+            suggestionsCache.set(cacheKey, list);
+          }
+          if (sequence === id && input.isConnected && input.value.trim() === query) display(list);
+        } catch { /* Keep manual entry usable during a provider outage. */ }
+      }, 300);
+    });
+    input.addEventListener("keydown", event => {
+      if (event.key === "Escape") { close(); return; }
+      if (!items.length || menu.hidden) return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        highlight(active < 0 ? (event.key === "ArrowDown" ? 0 : items.length - 1) :
+          (active + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length);
+      } else if (event.key === "Enter" && active >= 0) {
+        event.preventDefault();
+        choosePlace(items[active]);
+      }
+    });
+    input.addEventListener("blur", close);
+  }
   function paramsFor(city, swap) {
     const params = {
       lang: d.lang,
@@ -107,8 +216,11 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       ...Object.fromEntries(new FormData(form)),
       city,
     };
-    for (const k of ["origin", "destination", "via1", "via2"])
-      if (params[k] !== d[k]) params[k + "Choice"] = "";
+    for (const k of ["origin", "destination", "via1", "via2"]) {
+      const chosen = selectedPlaces.get(k);
+      if (chosen && chosen.name === params[k]) params[k + "Choice"] = chosen.label;
+      else if (params[k] !== d[k]) params[k + "Choice"] = "";
+    }
     if (swap) {
       for (const suffix of ["", "Choice"]) {
         const k = "origin" + suffix,

@@ -812,3 +812,36 @@ summary {
     font-size: 13px;
   }
 }
+
+/* Accessible city autocomplete overlays the form without changing its layout. */
+.field:has(input[role="combobox"]) { position: relative; }
+.suggestions[hidden] { display: none; }
+.suggestions {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: max(100%, 210px);
+  max-width: min(320px, 85vw);
+  max-height: 250px;
+  overflow-y: auto;
+  z-index: 20;
+  background: #101a29;
+  border: 1px solid #38557c;
+  border-radius: 12px;
+  box-shadow: 0 10px 24px #0009;
+  padding: 4px;
+}
+.suggestions [role="option"] {
+  cursor: pointer;
+  padding: 9px 10px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.suggestions [role="option"]:hover,
+.suggestions [aria-selected="true"] { background: #203843; }
+.suggestions strong { display: block; color: #f4f8ff; font-size: 15px; }
+.suggestions small { display: block; color: var(--soft); font-size: 12px; }
+@media (max-width: 740px) {
+  .field:has(input[name="destination"]) .suggestions,
+  .field:has(input[name="via2"]) .suggestions { left: auto; right: 0; }
+}

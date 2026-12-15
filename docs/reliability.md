@@ -14,6 +14,7 @@ Scope: static browser planner (also used by Android), shared dashboard, and fore
 | Multiple legs, reversal, past departure | Retain waypoint once, cumulative driving time, reverse trip, reset expired departure | Node and browser tests |
 | Timezone and daylight saving | Match timestamps in UTC and format in local timezone | Node tests |
 | Unknown city, duplicate adjacent stops, no driving route | Show actionable error, keep input available | Browser tests |
+| City autocomplete | Three-character minimum, 300 ms debounce, bounded request/cache, cancel obsolete lookups, manual entry remains available | Browser tests |
 | Mobile viewport and bilingual UI | Check rendered results, controls, width and language | Browser tests |
 
 ## Reproduce
