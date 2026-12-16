@@ -357,7 +357,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     $("#details").innerHTML =
       `<div class="top"><b>${esc(r.name)}</b><div class="arrows">
       <button aria-label="${t("Предишна точка", "Previous point")}" ${selected === 0 ? "disabled" : ""}>${icon("back")}</button>
-      <button aria-label="${t("Следваща точка", "Next point")}" ${selected === rows.length - 1 ? "disabled" : ""}>${icon("next")}</button></div></div>
+      <button aria-label="${t("Следваща точка", "Next point")}" ${selected >= (d.city ? Math.min(rows.length, days * 24) : rows.length) - 1 ? "disabled" : ""}>${icon("next")}</button></div></div>
       <small>${r["Час"]}</small>
       <div class="sky">${art(r, "big")}<div><strong>${val(r["°C"], "°")}</strong>
       <div class="condition">${translateCondition(r["Време"])}</div></div></div>
@@ -379,8 +379,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
   function choose(i) {
     selected = i;
     details();
-    if (d.city) draw();
-    else
+    if (!d.city)
       root.querySelectorAll(".pin").forEach((pin, n) => {
         pin.classList.toggle("current", n === i);
         pin.setAttribute("aria-pressed", String(n === i));
@@ -401,13 +400,13 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
         ? `<select id="days" aria-label="${t("Дни", "Days")}">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === 2 ? "selected" : ""}>${n} ${n === 1 ? t("ден", "day") : t("дни", "days")}</option>`).join("")}</select>`
         : `<div class="facts">${icon("car")} ${d.distance} ${t("км", "km")} <i></i> ${en ? d.duration.replace(" ч", " h").replace(" мин", " min") : d.duration} <i></i> ${icon("clock")} ${hour(last)} <small>${t("пристигане", "arrival")}</small></div>`
     }</div>
-    <div class="layout"><div id="map">${
+    <div class="layout${d.city ? " city-layout" : ""}">${
       d.city
         ? ""
-        : `<div id="scene"></div>
+        : `<div id="map"><div id="scene"></div>
       <div class="tools"><button aria-label="${t("Приближи", "Zoom in")}">+</button><button aria-label="${t("Отдалечи", "Zoom out")}">−</button><button aria-label="${t("Покажи целия маршрут", "Fit route")}">${icon("fit")}</button></div>
-      <div class="credits"><a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a></div>`
-    }</div>
+      <div class="credits"><a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a></div></div>`
+    }
     <section id="details"></section></div>
     <div class="sub"><h2>${d.city ? t("По часове", "Hourly forecast") : t("Прогноза по маршрута", "Route forecast")}</h2><small>${d.city ? d.zone : rows.length + t(" точки", " points")}</small></div>
     <div id="track" aria-label="${t("Прогнози", "Forecasts")}"></div>
@@ -434,34 +433,6 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
   }
   timeline();
   if (d.city) {
-    draw = () => {
-      const values = rows.slice(0, days * 24).map((r) => r["°C"]);
-      const good = values.filter((v) => v != null);
-      const lo = good.length ? Math.min(...good) : 0,
-        span = good.length ? Math.max(1, Math.max(...good) - lo) : 1;
-      const x = (i) => 30 + (640 * i) / Math.max(1, values.length - 1),
-        y = (v) => 199 - (155 * (v - lo)) / span;
-      $("#map").innerHTML =
-        `<h2>${t("Температура · °C", "Temperature · °C")}</h2><svg viewBox="0 0 700 260" width="100%">
-        ${values
-          .map(
-            (
-              v,
-              i,
-            ) => `${i % (days * 3) === 0 ? `<text x="${x(i)}" y="243" fill="#b9c9de" text-anchor="middle" font-size="16">${hour(rows[i])}</text>` : ""}
-        ${
-          v == null
-            ? ""
-            : `${i && values[i - 1] != null ? `<line stroke="#51e5d1" stroke-width="3" x1="${x(i - 1)}" y1="${y(values[i - 1])}" x2="${x(i)}" y2="${y(v)}"/>` : ""}
-        ${i === selected || i % (days * 4) === 0 ? `<text x="${x(i)}" y="${y(v) - 16}" fill="white" text-anchor="middle" font-size="18">${v}°</text>` : ""}
-        <circle data-index="${i}" cx="${x(i)}" cy="${y(v)}" r="${selected === i ? 7 : 3}" fill="${selected === i ? "white" : "#51e5d1"}"/>`
-        }`,
-          )
-          .join("")}</svg>`;
-      root
-        .querySelectorAll("[data-index]")
-        .forEach((n) => (n.onclick = () => choose(+n.dataset.index)));
-    };
     $("#days").onchange = (e) => {
       days = +e.target.value;
       timeline();

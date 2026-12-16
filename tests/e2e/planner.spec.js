@@ -58,6 +58,9 @@ test("city mode and Bulgarian toggle",async({page})=>{
   await expect(page.locator("h1")).toHaveText("Sofia");
   await page.locator("#days").selectOption("1");
   await expect(page.locator("#track .stop")).toHaveCount(24);
+  await expect(page.locator("#map")).toHaveCount(0);
+  await page.locator("#track .stop").last().click();
+  await expect(page.getByRole("button",{name:"Next point"})).toBeDisabled();
   await page.locator("#lang").click();
   await expect(page.locator("html")).toHaveAttribute("lang","bg");
 });
@@ -138,26 +141,35 @@ test("route and city temperature displays use whole degrees, including negatives
   await expect(page.locator("#scene .pin").first()).toContainText("-3°");
   await page.getByRole("button",{name:"City",exact:true}).click();
   await expect(page.locator("#details .sky strong")).toHaveText("-3°");
-  await expect(page.locator("#map svg")).toContainText("-3°");
+  await expect(page.locator("#map")).toHaveCount(0);
+  await expect(page.locator("#track .stop").first()).toContainText("-3°");
   await expect(page.locator("#track")).not.toContainText("-2.5°");
 });
 
 
 // Exercise the real Android-only controls in Chromium, using the same web assets
 // the native WebView packages. This is not a native Android instrumentation test.
+// Serve the packaged WebView assets at their actual Android origin.
+const androidOrigin="https://appassets.androidplatform.net";
 async function enableAndroidControls(page) {
-  await page.route(url=>url.origin==="http://127.0.0.1:8765" && url.pathname==="/",async route=>{
-    const response=await route.fetch();
-    const html=(await response.text()).replace(
-      '<script type="module" src="./demo.js">',
-      '<script type="module" src="/android/app/src/main/assets/mobile.js"></script><script type="module" src="./demo.js">'
-    );
-    await route.fulfill({response,body:html});
+  await page.route(androidOrigin+"/**",async route=>{
+    const url=new URL(route.request().url());
+    const path=url.pathname==="/"||url.pathname==="/index.html"?"/index.html":
+      url.pathname==="/mobile.js"?"/android/app/src/main/assets/mobile.js":url.pathname;
+    const response=await route.fetch({url:"http://127.0.0.1:8765"+path});
+    if(path==="/index.html"){
+      const html=(await response.text()).replace(
+        '<script type="module" src="./demo.js">',
+        '<script type="module" src="./mobile.js"></script><script type="module" src="./demo.js">'
+      );
+      await route.fulfill({response,body:html});
+    }else await route.fulfill({response});
   });
 }
+
 test("Android favorites: stable toolbar, persistent saved state, reopen and remove",async({page})=>{
   await enableAndroidControls(page);
-  await open(page);
+  await page.goto(androidOrigin+"/index.html?lang=en&origin=Sofia&destination=Burgas");
   const bar=page.locator("#trips");
   const save=bar.getByRole("button",{name:"Save",exact:true});
   const updates=bar.getByRole("button",{name:"Check for updates"});
@@ -186,7 +198,7 @@ test("Android favorites: stable toolbar, persistent saved state, reopen and remo
 test("Android favorites toolbar stays stable in Bulgarian on narrow screens",async({page})=>{
   await page.setViewportSize({width:320,height:800});
   await enableAndroidControls(page);
-  await page.goto("/?lang=bg&origin=София&destination=Бургас");
+  await page.goto(androidOrigin+"/index.html?lang=bg&origin=София&destination=Бургас");
   const bar=page.locator("#trips");
   const save=bar.getByRole("button",{name:"Запази",exact:true});
   await expect(save).toBeVisible();
@@ -198,4 +210,24 @@ test("Android favorites toolbar stays stable in Bulgarian on narrow screens",asy
   expect(await bar.boundingBox()).toEqual(before);
   expect(await update.boundingBox()).toEqual(pos);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1)).toBeTruthy();
+});
+
+
+test("capture current README screenshots",async({page},testInfo)=>{
+  test.skip(process.env.WR_SCREENSHOTS!=="1" || testInfo.project.name!=="chromium","Documentation captures only");
+  await page.setViewportSize({width:1280,height:1000});
+  await open(page);
+  await expect(page.locator("#details .sky strong")).toBeVisible();
+  await expect(page.locator("#scene .pin").first()).toBeVisible();
+  await page.screenshot({path:"docs/dashboard.png",fullPage:true,animations:"disabled"});
+  await page.getByRole("button",{name:"City",exact:true}).click();
+  await expect(page.locator("#map")).toHaveCount(0);
+  await expect(page.locator("#track .stop").first()).toBeVisible();
+  await page.screenshot({path:"docs/city.png",fullPage:true,animations:"disabled"});
+  await page.setViewportSize({width:390,height:844});
+  await enableAndroidControls(page);
+  await page.goto(androidOrigin+"/index.html?lang=en&origin=Sofia&destination=Burgas");
+  await expect(page.locator("#trips").getByRole("button",{name:"Favorites"})).toBeVisible();
+  await expect(page.locator("#scene .pin").first()).toBeVisible();
+  await page.screenshot({path:"docs/mobile.png",fullPage:true,animations:"disabled"});
 });

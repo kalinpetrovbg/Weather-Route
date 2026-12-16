@@ -505,9 +505,6 @@ footer {
   width: auto;
   appearance: auto;
 }
-#map h2 {
-  padding: 24px;
-}
 @media (max-width: 980px) {
   .layout {
     grid-template-columns: 1.45fr 1fr;
@@ -695,14 +692,6 @@ footer {
   max-width: 145px;
   overflow-wrap: anywhere;
 }
-#map:has(h2) {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-#map:has(h2) svg {
-  max-height: 300px;
-}
 @media (prefers-reduced-motion: no-preference) {
   @keyframes reveal {
     from {
@@ -845,3 +834,8 @@ summary {
   .field:has(input[name="destination"]) .suggestions,
   .field:has(input[name="via2"]) .suggestions { left: auto; right: 0; }
 }
+
+/* City mode uses only the existing weather card and hourly forecast. */
+.layout.city-layout {grid-template-columns: minmax(0, 1fr);}
+.city-layout #details .sky {max-width: 560px; width:100%; align-self:center;}
+.city-layout #details .stats {width:100%;}

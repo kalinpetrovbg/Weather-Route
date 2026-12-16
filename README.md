@@ -7,7 +7,9 @@ English is the default interface language on the web and Android; Bulgarian is a
 
 What will the weather be like **when you get there**? Pick a road trip, compare available routes, and see the forecast at your estimated arrival time along the way.
 
-![Weather Route desktop dashboard with alternative routes and forecasts](docs/dashboard.png)
+![Weather Route — current Route interface](docs/dashboard.png)
+
+Screenshots are captured from the actual application by Playwright, using reproducible sample weather and route data (not a live forecast).
 
 ## Try a trip
 
@@ -16,9 +18,9 @@ What will the weather be like **when you get there**? Pick a road trip, compare 
 3. Compare distance, driving time and peak precipitation probability when the routing service returns alternatives. Select a marker or forecast card for local conditions.
 4. Check the impact of leaving one or two hours later. **Share** copies a link to the current plan. A past departure falls back to now. Weather and routing data refresh when the link opens.
 
-| Interactive timeline | Mobile |
+| City forecast | Android interface (browser capture of bundled WebView assets) |
 | --- | --- |
-| ![Selecting successive weather points](docs/route.gif) | <img src="docs/mobile.png" width="285" alt="Mobile forecast for Burgas"> |
+| ![City weather card and hourly forecast](docs/city.png) | <img src="docs/mobile.png" width="285" alt="Weather Route Android interface with Favorites, Save, Refresh and Updates"> |
 
 ## Android
 
@@ -87,14 +89,14 @@ See [reliability analysis and test matrix](docs/reliability.md). The browser tes
 | --- | --- |
 | `backend.py` | Geocoding, road geometry, cumulative travel time, hourly forecast matching |
 | `main.py` | Streamlit, input validation, in-memory caching and route comparison |
-| `dashboard.js` + `style.css` | Shared responsive map, charts, bilingual controls and share links |
+| `dashboard.js` + `style.css` | Shared responsive map, hourly weather cards, bilingual controls and share links |
 | `index.html` + `demo.js` | Static browser deployment that queries the providers directly |
 
 To run the static demo, serve **only** the four frontend files and privacy.html in a clean directory with a local HTTP server. After tests pass on a push to `main`, GitHub Actions publishes `index.html`, `demo.js`, `dashboard.js`, `style.css` and `privacy.html` to GitHub Pages. Pull requests run checks only.
 
 OSRM supplies per-segment durations. The app samples each leg about every 45 minutes, up to 10 points per leg, keeping each waypoint once. It matches arrival timestamps to the nearest forecast hour, then displays local time at each point. The highest precipitation probability is a maximum across samples, not the probability of rain anywhere on the trip.
 
-Routes exclude live traffic, rest stops and time spent at waypoints. Weather between samples may differ. Alternative routes depend on availability and their order may change. The city view shows up to 120 hourly forecasts.
+Routes exclude live traffic, rest stops and time spent at waypoints. Weather between samples may differ. Alternative routes depend on availability and their order may change. The city view shows a weather details card and up to 120 selectable hourly forecasts, without a temperature chart.
 
 ## Data and privacy
 
