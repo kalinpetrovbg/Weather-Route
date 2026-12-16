@@ -106,7 +106,8 @@ test("desktop city weather card is compact beside hourly forecast",async({page})
   const card=page.locator("#details"), hours=page.locator(".city-hours"), track=page.locator("#track");
   await expect(card).toBeVisible();
   await expect(track).toHaveCSS("display","grid");
-  expect((await track.boundingBox()).height).toBeGreaterThanOrEqual(500);
+  await expect(track.locator(".forecast-day")).toHaveCount(2);
+  await expect(track.locator(".forecast-day-title").first()).toBeVisible();
   await expect(hours).toHaveCSS("background-color","rgb(16, 26, 41)");
   await expect(hours).toHaveCSS("border-top-width","1px");
   const a=await card.boundingBox(), b=await hours.boundingBox();
@@ -115,7 +116,8 @@ test("desktop city weather card is compact beside hourly forecast",async({page})
   await page.locator("#track .stop").last().click();
   await expect(page.getByRole("button",{name:"Next point"})).toBeDisabled();
   await page.setViewportSize({width:360,height:800});
-  await expect(track).toHaveCSS("display","flex");
+  await expect(track).toHaveCSS("display","grid");
+  await expect(track.locator(".forecast-day")).toHaveCount(2);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
 });
 test("route is active by default and both navigation tabs remain visible",async({page})=>{
@@ -139,7 +141,10 @@ test("city mode, no chart and bounded hourly selection",async({page})=>{
   await page.getByRole("button",{name:"City",exact:true}).click();
   await expect(page.locator("h1")).toHaveText("Sofia");
   await page.locator("#days").selectOption("1");
-  await expect(page.locator("#track .stop")).toHaveCount(24);
+  await expect(page.locator("#track .forecast-day")).toHaveCount(1);
+  const count=await page.locator("#track .stop").count();
+  expect(count).toBeGreaterThan(0);
+  expect(count).toBeLessThanOrEqual(25);
   await expect(page.locator("#map")).toHaveCount(0);
   await page.locator("#track .stop").last().click();
   await expect(page.getByRole("button",{name:"Next point"})).toBeDisabled();
@@ -411,4 +416,20 @@ test("desktop trip metrics are prominent and stay responsive",async({page})=>{
   await page.setViewportSize({width:390,height:844});
   expect(await facts.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(20);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1)).toBeTruthy();
+});
+
+ test("Android city forecast uses calendar-day sections and keeps hours selectable",async({page})=>{
+  await page.setViewportSize({width:360,height:800});
+  await enableAndroidControls(page);
+  await page.goto(androidOrigin+"/index.html?city=true&origin=Rome");
+  const groups=page.locator("#track .forecast-day");
+  await expect(groups).toHaveCount(2);
+  const first=await groups.nth(0).locator("h3").textContent();
+  const second=await groups.nth(1).locator("h3").textContent();
+  expect(first).not.toBe(second);
+  await groups.nth(1).locator(".stop").first().click();
+  await expect(groups.nth(1).locator(".stop").first()).toHaveClass(/active/);
+  await page.locator("#days").selectOption("3");
+  await expect(groups).toHaveCount(3);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
 });

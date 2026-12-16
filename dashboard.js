@@ -94,6 +94,15 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
   const rowClock = (r) => displayClock(r.timestamp, r["Час"]);
   const hour = (row) => rowClock(row).split(" ")[1];
   const zoneLabel = esc(userZone);
+  const dayFormat = new Intl.DateTimeFormat("en-GB", {timeZone:userZone, weekday:"long", day:"numeric", month:"long", year:"numeric"});
+  const dayGroups = [];
+  if (d.city) {
+    rows.forEach((r, i) => {
+      const label = Number.isFinite(r.timestamp) ? dayFormat.format(new Date(r.timestamp * 1000)) : rowClock(r).slice(0, 5);
+      if (dayGroups.at(-1)?.label !== label) dayGroups.push({label, entries: []});
+      dayGroups.at(-1).entries.push({r, i});
+    });
+  }
   const riskText = (r) => {
     const risk = drivingRisk(r);
     return risk.label + (risk.reasons.length ? " · " + risk.reasons.join(", ") : "") +
@@ -490,13 +499,14 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
   let selected = 0,
     days = 2,
     draw = () => {};
+  const visibleCount = () => d.city ? dayGroups.slice(0, days).reduce((n, group) => n + group.entries.length, 0) : rows.length;
   const details = () => {
     const r = rows[selected];
     const hazard = drivingRisk(r);
     $("#details").innerHTML =
       `<div class="top"><b>${esc(r.name)}</b><div class="arrows">
       <button aria-label="${t("Предишна точка", "Previous point")}" ${selected === 0 ? "disabled" : ""}>${icon("back")}</button>
-      <button aria-label="${t("Следваща точка", "Next point")}" ${selected >= (d.city ? Math.min(rows.length, days * 24) : rows.length) - 1 ? "disabled" : ""}>${icon("next")}</button></div></div>
+      <button aria-label="${t("Следваща точка", "Next point")}" ${selected >= visibleCount() - 1 ? "disabled" : ""}>${icon("next")}</button></div></div>
       <small>${esc(rowClock(r))}${r["Час"] !== rowClock(r) ? ` · Local: ${esc(r["Час"])}` : ""}</small>
       <div class="sky">${art(r, "big")}<div><strong>${val(r["°C"], "°")}</strong>
       <div class="condition">${translateCondition(r["Време"])}</div></div></div>
@@ -558,11 +568,11 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     const active = $(".stop.active");
     if (active) {
       const track = $("#track");
-      if (d.city && getComputedStyle(track).display === "grid") {
-        if (active.offsetTop < track.scrollTop)
-          track.scrollTop = active.offsetTop;
-        else if (active.offsetTop + active.offsetHeight > track.scrollTop + track.clientHeight)
-          track.scrollTop = active.offsetTop + active.offsetHeight - track.clientHeight;
+      if (d.city) {
+        const card = active.getBoundingClientRect();
+        const bounds = track.getBoundingClientRect();
+        if (card.top < bounds.top) track.scrollTop += card.top - bounds.top;
+        else if (card.bottom > bounds.bottom) track.scrollTop += card.bottom - bounds.bottom;
       } else {
         track.scrollLeft = active.offsetLeft - (track.clientWidth - active.offsetWidth) / 2;
       }
@@ -598,15 +608,16 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     <p>${t("Часовете са местни. Прогнозата е за най-близкия кръгъл час. Времето за път е без трафик на живо и почивки.", "Times shown in your device time zone. Point details also show local time when different. Forecasts use the nearest hourly reading. Driving time excludes live traffic and breaks. Weather risk is advisory, not a road-condition or safety guarantee.")}</p>`
     }`;
   function timeline() {
-    const list = d.city ? rows.slice(0, days * 24) : rows;
-    $("#track").innerHTML = list
-      .map(
-        (r, i) => `<button class="stop" data-i="${i}">
-      <small>${d.city ? rowClock(r).slice(0, 5) : esc(r.name)}</small><b>${hour(r)}</b>
+    const renderStop = (r, i) => `<button class="stop" data-i="${i}">
+      ${d.city ? "" : `<small>${esc(r.name)}</small>`}<b>${hour(r)}</b>
       <div>${art(r, i)}${val(r["°C"], "°")}</div>
-      <small>${icon("drop")}${val(r["Валеж %"], "%")}</small>${d.city ? "" : `<small style="color:${drivingRisk(r).color}" title="${esc(riskText(r))}">● ${esc(["Normal","Caution","High risk","Severe risk"][drivingRisk(r).level] || "Unknown")}</small>`}</button>`,
-      )
-      .join("");
+      <small>${icon("drop")}${val(r["Валеж %"], "%")}</small>${d.city ? "" : `<small style="color:${drivingRisk(r).color}" title="${esc(riskText(r))}">● ${esc(["Normal","Caution","High risk","Severe risk"][drivingRisk(r).level] || "Unknown")}</small>`}</button>`;
+    $("#track").innerHTML = d.city
+      ? dayGroups.slice(0, days).map(group => `<section class="forecast-day" aria-label="${esc(group.label)}">
+          <h3 class="forecast-day-title">${esc(group.label)}</h3>
+          <div class="forecast-day-grid">${group.entries.map(({r, i}) => renderStop(r, i)).join("")}</div>
+        </section>`).join("")
+      : rows.map(renderStop).join("");
     root
       .querySelectorAll(".stop")
       .forEach((b, i) => (b.onclick = () => choose(i)));

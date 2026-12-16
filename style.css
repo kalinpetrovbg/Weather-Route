@@ -861,7 +861,7 @@ summary {
 @media (min-width:981px) {
   .city-workspace {display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:24px;align-items:start;}
   .city-hours .sub {margin:0 0 12px;}
-  .city-hours #track {display:grid;grid-template-columns:repeat(auto-fill,minmax(106px,1fr));gap:10px;max-height:clamp(420px, calc(100dvh - 330px), 820px);overflow-x:hidden;overflow-y:auto;scroll-behavior:auto;padding:2px 6px 6px 2px;align-items:start;}
+  .city-hours #track {display:grid;grid-template-columns:minmax(0,1fr);gap:18px;max-height:clamp(420px, calc(100dvh - 330px), 820px);overflow-x:hidden;overflow-y:auto;scroll-behavior:auto;padding:2px 6px 6px 2px;align-items:start;}
   .city-hours .stop {min-width:0;padding:10px 6px;min-height:122px;}
 }
 @media (max-width:980px) {
@@ -929,3 +929,27 @@ summary {
 
 .user-timezone {display:flex;align-items:center;gap:6px;color:var(--soft);font-size:12px;margin:8px 0 0;}
 .user-timezone .icon {width:15px;height:15px;color:var(--mint);}
+
+/* Calendar-day sections in the city forecast, shared by Web and Android. */
+.city-hours #track {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:18px;
+  overflow-x:hidden;
+  scroll-behavior:auto;
+}
+.forecast-day {min-width:0;}
+.forecast-day + .forecast-day {border-top:1px solid var(--line);padding-top:16px;}
+.forecast-day-title {margin:0 0 10px;font-size:15px;line-height:1.4;font-weight:650;color:var(--mint);}
+.forecast-day-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(106px,1fr));gap:10px;}
+.forecast-day-grid .stop {min-width:0;width:100%;padding:12px 6px;}
+.forecast-day-grid .stop b {color:#f4f8ff;}
+@media (max-width:980px) {
+  .city-hours #track {overflow:visible;}
+}
+@media (max-width:740px) {
+  .forecast-day-grid {grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;}
+  .forecast-day-grid .stop {padding:10px 4px;min-height:100px;}
+  .forecast-day-grid .stop .art {width:39px;}
+  .forecast-day-grid .stop div {font-size:18px;gap:4px;}
+}
