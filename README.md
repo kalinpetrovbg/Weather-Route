@@ -24,10 +24,10 @@ What will the weather be like **when you get there**? Pick a road trip, compare 
 
 [**Download Android APK / GitHub Releases**](https://github.com/kalinpetrovbg/Weather-Route/releases)
 
-The app checks for newer stable releases on open/resume (at most once every six hours after a successful check) and has a **Check for updates** button. It offers an APK download; Android requires confirmation to install. It never silently installs updates.
+The app checks for newer stable releases on open/resume (at most once every six hours after a successful check) and has an **Updates** button (Check for updates). It offers an APK download; Android requires confirmation to install. It never silently installs updates.
 
 
-The [Android project](android/) packages the bilingual planner with local favorites and Android sharing. No location permission is requested. See the [privacy policy](https://kalinpetrovbg.github.io/Weather-Route/privacy.html).
+The [Android project](android/) packages the bilingual planner with local favorites and Android sharing. Use **Save** to store the selected route (including stops and alternative) or city locally. **Favorites** reopens it with the current departure time and fresh forecast; it does not store a weather snapshot. No location permission is requested. See the [privacy policy](https://kalinpetrovbg.github.io/Weather-Route/privacy.html).
 
 To build a test APK, install JDK 21, Android SDK Platform 36 and Build Tools 35.0.0, set `ANDROID_HOME`, then run:
 

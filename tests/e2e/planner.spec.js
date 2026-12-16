@@ -141,3 +141,61 @@ test("route and city temperature displays use whole degrees, including negatives
   await expect(page.locator("#map svg")).toContainText("-3°");
   await expect(page.locator("#track")).not.toContainText("-2.5°");
 });
+
+
+// Exercise the real Android-only controls in Chromium, using the same web assets
+// the native WebView packages. This is not a native Android instrumentation test.
+async function enableAndroidControls(page) {
+  await page.route(url=>url.origin==="http://127.0.0.1:8765" && url.pathname==="/",async route=>{
+    const response=await route.fetch();
+    const html=(await response.text()).replace(
+      '<script type="module" src="./demo.js">',
+      '<script type="module" src="/android/app/src/main/assets/mobile.js"></script><script type="module" src="./demo.js">'
+    );
+    await route.fulfill({response,body:html});
+  });
+}
+test("Android favorites: stable toolbar, persistent saved state, reopen and remove",async({page})=>{
+  await enableAndroidControls(page);
+  await open(page);
+  const bar=page.locator("#trips");
+  const save=bar.getByRole("button",{name:"Save",exact:true});
+  const updates=bar.getByRole("button",{name:"Check for updates"});
+  await expect(save).toHaveAttribute("aria-pressed","false");
+  const before=await bar.boundingBox();
+  const updatesBefore=await updates.boundingBox();
+  await save.click();
+  const stored=bar.getByRole("button",{name:"Saved ✓",exact:true});
+  await expect(stored).toHaveAttribute("aria-pressed","true");
+  expect(await bar.boundingBox()).toEqual(before);
+  expect(await updates.boundingBox()).toEqual(updatesBefore);
+  await stored.click();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("weather-route.trips.v1")).length)).toBe(1);
+  await page.reload();
+  await expect(stored).toHaveAttribute("aria-pressed","true");
+  await bar.getByRole("button",{name:"Favorites"}).click();
+  await expect(page.locator("#saved")).toBeVisible();
+  await page.locator("#saved").getByRole("button",{name:"Sofia → Burgas"}).click();
+  await expect(stored).toHaveAttribute("aria-pressed","true");
+  await bar.getByRole("button",{name:"Favorites"}).click();
+  await page.locator("#saved").getByRole("button",{name:"Remove"}).click();
+  await expect(save).toHaveAttribute("aria-pressed","false");
+  expect(await bar.boundingBox()).toEqual(before);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("weather-route.trips.v1")).length)).toBe(0);
+});
+test("Android favorites toolbar stays stable in Bulgarian on narrow screens",async({page})=>{
+  await page.setViewportSize({width:320,height:800});
+  await enableAndroidControls(page);
+  await page.goto("/?lang=bg&origin=София&destination=Бургас");
+  const bar=page.locator("#trips");
+  const save=bar.getByRole("button",{name:"Запази",exact:true});
+  await expect(save).toBeVisible();
+  const before=await bar.boundingBox();
+  const update=bar.getByRole("button",{name:"Провери за обновяване"});
+  const pos=await update.boundingBox();
+  await save.click();
+  await expect(bar.getByRole("button",{name:"Запазен",exact:true})).toHaveAttribute("aria-pressed","true");
+  expect(await bar.boundingBox()).toEqual(before);
+  expect(await update.boundingBox()).toEqual(pos);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1)).toBeTruthy();
+});
