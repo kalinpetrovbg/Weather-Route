@@ -41,3 +41,16 @@ Start with existing AWS EC2 infrastructure, evaluate self-hosted Open-Meteo and 
 - No commitment to global self-hosting until resource and coverage tests pass.
 
 The priority is INFRA-01, followed by a small proof of concept. All tasks remain planned.
+
+## Hosted routing candidate — TomTom Orbis
+
+TomTom Orbis Routing API is the preferred hosted routing candidate for evaluation. OpenRouteService is not the preferred option because its hosted alternative-routing distance limit is incompatible with long-distance journeys. Keep OSRM as the existing development adapter and evaluate self-hosted OSRM for long-term infrastructure.
+
+- Official pricing currently lists 20,000 free routing requests per month. Verify account-specific entitlements and commercial terms before launch; do not enable paid top-ups without approval.
+- Use Orbis Routing API with alternative routes and cumulative travel progress for weather ETA sampling; preserve waypoint handling and route geometry.
+- Test Rome–Munich, Sofia–Burgas, Sofia–Berlin, London–Istanbul and New York–Los Angeles; verify that long-distance alternatives are supported where genuinely available, and handle a single returned route honestly.
+- Verify attribution, data retention/caching terms and compatibility with OpenFreeMap before production. TomTom's Orbis routing introduction permits displaying geometry on other suppliers' map tiles.
+- Keep API credentials in the future backend environment, never in the public repository, browser or Android package.
+- Status: candidate selected for PoC; no live API tests, production switch or paid subscription yet.
+
+References: https://docs.tomtom.com/pricing ; https://docs.tomtom.com/routing-api/documentation/tomtom-orbis-maps/v3/product-information/introduction ; https://docs.tomtom.com/routing-api/documentation/tomtom-orbis-maps/v3/calculate-route
