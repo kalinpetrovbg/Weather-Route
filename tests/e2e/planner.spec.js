@@ -133,11 +133,11 @@ test("English only, including legacy Bulgarian links",async({page})=>{
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("lang","en");
   await expect(page.getByRole("button",{name:"Show route"})).toBeVisible();
-  await expect(page.locator('input[name="destination"]')).toHaveValue("Burgas");
+  await expect(page.locator('input[name="destination"]')).toHaveValue("Munich");
   await page.goto("/?lang=bg");
   await expect(page.locator("html")).toHaveAttribute("lang","en");
   await expect(page.getByRole("button",{name:"Show route"})).toBeVisible();
-  await expect(page.locator('input[name="destination"]')).toHaveValue("Burgas");
+  await expect(page.locator('input[name="destination"]')).toHaveValue("Munich");
   await expect(page.locator("#lang")).toHaveCount(0);
 });
 
@@ -263,6 +263,7 @@ test("Use my location selects the correct city only after user action",async({pa
   await page.getByRole("button",{name:"Use my location"}).click();
   await expect(page.locator('input[name="origin"]')).toHaveValue("Plovdiv");
   await expect(page.locator("#location-status")).toContainText("Starting city selected");
+  await expect(page.locator("#settings-panel")).toBeHidden();
   await expect(page.locator('select[name="originChoice"]')).toHaveValue(/42\.10, 24\.70/);
   await page.getByRole("button",{name:"Show route"}).click();
   await expect(page.locator("h1")).toHaveText("PlovdivBurgas");
@@ -322,4 +323,18 @@ test("settings gear sits beside Share and location is inside the disclosure",asy
     await page.getByRole("button",{name:"City",exact:true}).click();
     await expect(gear).toBeVisible();
   }
+});
+
+test("desktop trip metrics are prominent and stay responsive",async({page})=>{
+  await page.setViewportSize({width:1280,height:900});
+  await open(page);
+  const facts=page.locator(".facts");
+  await expect(facts).toBeVisible();
+  expect(await facts.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(20);
+  await expect(facts).toContainText("100.0 km");
+  await expect(facts).toContainText("1 h 00 min");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1)).toBeTruthy();
+  await page.setViewportSize({width:390,height:844});
+  expect(await facts.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(20);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1)).toBeTruthy();
 });

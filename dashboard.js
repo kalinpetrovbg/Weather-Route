@@ -307,6 +307,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       input.value = nearest.name;
       selectedPlaces.set("origin",{name:nearest.name,label});
       select.replaceChildren(new Option(label,label,true,true));
+      setSettings(false);
       locationStatus.textContent = d.city ? "City selected. Tap Forecast." : "Starting city selected. Tap Show route.";
     } catch (error) {
       if (locate.isConnected) locationStatus.textContent = error?.code===1

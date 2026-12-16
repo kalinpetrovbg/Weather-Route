@@ -864,3 +864,11 @@ summary {
 @media (max-width:740px) {
   header .actions {margin-left:auto;flex-shrink:0;}
 }
+
+/* Make trip summary prominent on desktop without changing the mobile layout. */
+@media (min-width: 981px) {
+  #weather .facts {font-size:clamp(20px,1.55vw,24px);font-weight:650;gap:12px;line-height:1.35;}
+  #weather .facts .icon {width:24px;height:24px;}
+  #weather .facts i {height:24px;margin:0 6px;}
+  #weather .facts small {font-size:14px;font-weight:500;}
+}
