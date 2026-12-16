@@ -30,8 +30,7 @@ function button(label, action) {
 }
 
 window.addEventListener('weather-render', ({detail: {data, open}}) => {
-  localStorage.setItem("weather-route.lang", data.lang);
-  const t = (bg,en) => data.lang === 'en' ? en : bg;
+  const t = (_,en) => en;
   const root = document.querySelector('#weather');
   const bar = document.createElement('div');
   bar.id = 'trips';
@@ -50,7 +49,7 @@ window.addEventListener('weather-render', ({detail: {data, open}}) => {
       const name = trip.city ? trip.origin : [trip.origin, trip.via1, trip.via2, trip.destination].filter(Boolean).join(' → ');
       row.append(button(name, () => {
         list.close();
-        open({...trip, lang:data.lang, depart:0});
+        open({...trip, lang:'en', depart:0});
       }),button(t('Премахни','Remove'),()=>{
         items.splice(items.indexOf(trip),1);
         localStorage.setItem(key,JSON.stringify(items));
@@ -84,7 +83,7 @@ window.addEventListener('weather-render', ({detail: {data, open}}) => {
     bar.append(save);
   }
   bar.append(button(t('Обнови','Refresh'),()=>open({...data,refresh:true})));
-  const update=button(t('Версии','Updates'),()=>{window.location.href='/check-update?lang='+encodeURIComponent(data.lang==='bg'?'bg':'en')});
+  const update=button(t('Версии','Updates'),()=>{window.location.href='/check-update'});
   update.setAttribute('aria-label',t('Провери за обновяване','Check for updates'));
   bar.append(update);
   const link=document.createElement('a');

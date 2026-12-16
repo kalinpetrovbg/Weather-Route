@@ -1,9 +1,9 @@
 # Weather Route
 
 [![Tests](https://github.com/kalinpetrovbg/Weather-Route/actions/workflows/tests.yml/badge.svg)](https://github.com/kalinpetrovbg/Weather-Route/actions/workflows/tests.yml)
-[**Open the live demo**](https://kalinpetrovbg.github.io/Weather-Route/) · [English demo](https://kalinpetrovbg.github.io/Weather-Route/?lang=en&origin=Sofia&destination=Burgas) · [На български](#на-български)
+[**Open the live demo**](https://kalinpetrovbg.github.io/Weather-Route/) · [English demo](https://kalinpetrovbg.github.io/Weather-Route/?lang=en&origin=Sofia&destination=Burgas)
 
-English is the default interface language on the web and Android; Bulgarian is available via the BG toggle. City suggestions support Latin and Cyrillic queries.
+English is the interface language on web and Android. City suggestions still support Latin and Cyrillic queries.
 
 What will the weather be like **when you get there**? Pick a road trip, compare available routes, and see the forecast at your estimated arrival time along the way.
 
@@ -14,9 +14,10 @@ Screenshots are captured from the actual application by Playwright, using reprod
 ## Try a trip
 
 1. Open [Sofia → Plovdiv → Stara Zagora → Burgas](https://kalinpetrovbg.github.io/Weather-Route/?lang=en&origin=Sofia&via1=Plovdiv&via2=Stara%20Zagora&destination=Burgas). Type at least three characters in any location field to see city suggestions; select with touch, mouse or arrow keys and Enter. Use the dropdown beside a city to disambiguate a location.
-2. Select a departure in the next five days. Times are local to the departure city.
-3. Compare distance, driving time and peak precipitation probability when the routing service returns alternatives. Select a marker or forecast card for local conditions.
-4. Check the impact of leaving one or two hours later. **Share** copies a link to the current plan. A past departure falls back to now. Weather and routing data refresh when the link opens.
+2. Optionally select **Use my location** to fill the starting city (or the City tab's search field). Allow device location access, then confirm the route or forecast. No background tracking.
+3. Select a departure in the next five days. Times are local to the departure city.
+4. Compare distance, driving time and peak precipitation probability when the routing service returns alternatives. Select a marker or forecast card for local conditions.
+5. Check the impact of leaving one or two hours later. **Share** copies a link to the current plan. A past departure falls back to now. Weather and routing data refresh when the link opens.
 
 | City forecast | Android interface (browser capture of bundled WebView assets) |
 | --- | --- |
@@ -29,7 +30,7 @@ Screenshots are captured from the actual application by Playwright, using reprod
 The app checks for newer stable releases on open/resume (at most once every six hours after a successful check) and has an **Updates** button (Check for updates). It offers an APK download; Android requires confirmation to install. It never silently installs updates.
 
 
-The [Android project](android/) packages the bilingual planner with local favorites and Android sharing. Use **Save** to store the selected route (including stops and alternative) or city locally. **Favorites** reopens it with the current departure time and fresh forecast; it does not store a weather snapshot. No location permission is requested. See the [privacy policy](https://kalinpetrovbg.github.io/Weather-Route/privacy.html).
+The [Android project](android/) packages the English-language planner with local favorites and Android sharing. Use **Save** to store the selected route (including stops and alternative) or city locally. **Favorites** reopens it with the current departure time and fresh forecast; it does not store a weather snapshot. Location permission is optional and requested only when **Use my location** is tapped. See the [privacy policy](https://kalinpetrovbg.github.io/Weather-Route/privacy.html).
 
 To build a test APK, install JDK 21, Android SDK Platform 36 and Build Tools 35.0.0, set `ANDROID_HOME`, then run:
 
@@ -89,7 +90,7 @@ See [reliability analysis and test matrix](docs/reliability.md). The browser tes
 | --- | --- |
 | `backend.py` | Geocoding, road geometry, cumulative travel time, hourly forecast matching |
 | `main.py` | Streamlit, input validation, in-memory caching and route comparison |
-| `dashboard.js` + `style.css` | Shared responsive map, hourly weather cards, bilingual controls and share links |
+| `dashboard.js` + `style.css` | Shared responsive map, hourly weather cards, English controls and share links |
 | `index.html` + `demo.js` | Static browser deployment that queries the providers directly |
 
 To run the static demo, serve **only** the four frontend files and privacy.html in a clean directory with a local HTTP server. After tests pass on a push to `main`, GitHub Actions publishes `index.html`, `demo.js`, `dashboard.js`, `style.css` and `privacy.html` to GitHub Pages. Pull requests run checks only.
@@ -100,12 +101,7 @@ Routes exclude live traffic, rest stops and time spent at waypoints. Weather bet
 
 ## Data and privacy
 
-City names go to [Open-Meteo / GeoNames](https://open-meteo.com/en/docs/geocoding-api). Coordinates go to [OSRM](https://project-osrm.org/) and [Open-Meteo](https://open-meteo.com/en/docs). Map tiles and road data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Weather data © Open-Meteo under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+When you tap **Use my location**, your device coordinates go directly to BigDataCloud for city-level reverse geocoding; the resulting city is matched to an Open-Meteo city centre. Exact device coordinates are not stored in favorites or shared links. See [BigDataCloud's fair use policy](https://www.bigdatacloud.com/docs/article/fair-use-policy-for-free-client-side-reverse-geocoding-api). City names go to [Open-Meteo / GeoNames](https://open-meteo.com/en/docs/geocoding-api). Coordinates go to [OSRM](https://project-osrm.org/) and [Open-Meteo](https://open-meteo.com/en/docs). Map tiles and road data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Weather data © Open-Meteo under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Shared URLs include the selected locations and trip settings. Use the public demo URL to share outside your computer. Streamlit caches locations for 24 hours, routes for one hour and weather for 15 minutes. Public endpoints may throttle requests or be unavailable. Review [Open-Meteo terms](https://open-meteo.com/en/terms), [OSRM usage](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy) and [tile usage](https://operations.osmfoundation.org/policies/tiles/) before scaling.
 
-## На български
-
-[Отвори Weather Route на български](https://kalinpetrovbg.github.io/Weather-Route/?lang=bg). Въведи начална и крайна точка и до две междинни спирки. Избери час на тръгване и натисни **Покажи маршрута**. При налични алтернативи можеш да ги сравниш по километри, време и вероятност за валеж.
-
-Избери точка на картата, за да видиш местния час и прогнозата при преминаване. **Сподели** копира адрес с настройките на пътуването. За връзка, която работи извън твоя компютър, използвай публичната версия. В раздел **Град** има почасова прогноза за един до пет дни.

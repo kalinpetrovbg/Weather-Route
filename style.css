@@ -839,3 +839,8 @@ summary {
 .layout.city-layout {grid-template-columns: minmax(0, 1fr);}
 .city-layout #details .sky {max-width: 560px; width:100%; align-self:center;}
 .city-layout #details .stats {width:100%;}
+
+/* Opt-in city location control; keep it outside the crowded route form. */
+.location-action {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 0;}
+#locate {min-height:44px;padding:8px 12px;color:var(--mint);border:1px solid var(--line);background:#101a29;}
+#location-status {color:var(--soft);min-width:0;overflow-wrap:anywhere;}

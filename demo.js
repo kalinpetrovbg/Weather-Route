@@ -28,7 +28,7 @@ async function resolve(d, key) {
   if (name.length < 2) throw Error("city");
   const { results = [] } = await get(
     "https://geocoding-api.open-meteo.com/v1/search",
-    { name, count: 8, language: /[А-я]/.test(name) ? "bg" : d.lang },
+    { name, count: d[key + "Choice"] ? 100 : 8, language: /[А-я]/.test(name) ? "bg" : "en" },
     86400,
   );
   const places = results.filter((p) => p.timezone && typeof p.name === "string" &&
@@ -291,14 +291,14 @@ async function show(params) {
   if (params.refresh) cache.clear();
   const sequence = ++request;
   const d = {
-    lang: params.lang === "bg" ? "bg" : "en",
+    lang: "en",
     city: String(params.city) === "true",
     alt: [1, 2].includes(+params.alt) ? +params.alt : 0,
     depart: Number.isSafeInteger(+params.depart) ? +params.depart : 0,
   };
   for (const [k, v] of Object.entries({
-    origin: d.lang === "bg" ? "София" : "Sofia",
-    destination: d.lang === "bg" ? "Бургас" : "Burgas",
+    origin: "Sofia",
+    destination: "Burgas",
     via1: "",
     via2: "",
   })) {
@@ -335,8 +335,6 @@ async function show(params) {
 }
 if (typeof document !== "undefined") {
   const initial = Object.fromEntries(new URLSearchParams(location.search));
-  if (location.origin === "https://appassets.androidplatform.net") {
-    initial.lang = initial.lang || localStorage.getItem("weather-route.lang") || "en";
-  }
+
   show(initial);
 }

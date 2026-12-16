@@ -74,7 +74,7 @@ jobs:
         uses: actions/deploy-pages@v4
 
   screenshots:
-    needs: [verify, deploy]
+    needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:

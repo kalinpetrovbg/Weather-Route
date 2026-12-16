@@ -31,7 +31,7 @@ def resolve(data, key):
     query = data[key].strip()[:80]
     if len(query) < 2:
         raise ForecastError("Въведи поне две букви за населено място.")
-    matches = lookup(query, "bg" if any("А" <= c <= "я" for c in query) else data["lang"])
+    matches = lookup(query, "bg" if any("А" <= c <= "я" for c in query) else "en", 100 if data.get(key + "Choice") else 8)
     if not matches:
         raise ForecastError(f"Няма резултати за „{query}“. Провери името.")
     data[key + "List"] = list(matches)
@@ -109,10 +109,10 @@ def submit():
 
 
 def clean(params):
-    data = {"lang": "bg" if params.get("lang") == "bg" else "en",
+    data = {"lang": "en",
             "city": str(params.get("city")).lower() == "true"}
-    for key, default in [("origin", "София" if data["lang"] == "bg" else "Sofia"),
-                         ("destination", "Бургас" if data["lang"] == "bg" else "Burgas"),
+    for key, default in [("origin", "Sofia"),
+                         ("destination", "Burgas"),
                          ("via1", ""), ("via2", "")]:
         data[key] = str(params.get(key, default))[:80]
         data[key+"Choice"] = str(params.get(key+"Choice", ""))[:250]

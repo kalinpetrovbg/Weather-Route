@@ -52,7 +52,7 @@ test("waypoint, reverse trip, expired departure",async({page})=>{
   await expect(page.locator("h1")).toHaveText("BurgasSofia");
   await expect(page.locator("#track")).toContainText("Plovdiv");
 });
-test("city mode and Bulgarian toggle",async({page})=>{
+test("city mode, no chart and bounded hourly selection",async({page})=>{
   await open(page);
   await page.getByRole("button",{name:"City",exact:true}).click();
   await expect(page.locator("h1")).toHaveText("Sofia");
@@ -61,8 +61,8 @@ test("city mode and Bulgarian toggle",async({page})=>{
   await expect(page.locator("#map")).toHaveCount(0);
   await page.locator("#track .stop").last().click();
   await expect(page.getByRole("button",{name:"Next point"})).toBeDisabled();
-  await page.locator("#lang").click();
-  await expect(page.locator("html")).toHaveAttribute("lang","bg");
+  await expect(page.locator("#lang")).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("lang","en");
 });
 test("rate limit and explicit recovery",async({page})=>{
   state.rate=true; await open(page);
@@ -121,15 +121,16 @@ test("autocomplete mouse or touch selection, escape and manual entry",async({pag
   await expect(input).toHaveValue("Бургас");
 });
 
-test("English is default; Bulgarian remains available",async({page})=>{
+test("English only, including legacy Bulgarian links",async({page})=>{
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("lang","en");
   await expect(page.getByRole("button",{name:"Show route"})).toBeVisible();
   await expect(page.locator('input[name="destination"]')).toHaveValue("Burgas");
   await page.goto("/?lang=bg");
-  await expect(page.locator("html")).toHaveAttribute("lang","bg");
-  await expect(page.getByRole("button",{name:"Покажи маршрута"})).toBeVisible();
-  await expect(page.locator('input[name="destination"]')).toHaveValue("Бургас");
+  await expect(page.locator("html")).toHaveAttribute("lang","en");
+  await expect(page.getByRole("button",{name:"Show route"})).toBeVisible();
+  await expect(page.locator('input[name="destination"]')).toHaveValue("Burgas");
+  await expect(page.locator("#lang")).toHaveCount(0);
 });
 
 test("route and city temperature displays use whole degrees, including negatives",async({page})=>{
@@ -195,18 +196,18 @@ test("Android favorites: stable toolbar, persistent saved state, reopen and remo
   expect(await bar.boundingBox()).toEqual(before);
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("weather-route.trips.v1")).length)).toBe(0);
 });
-test("Android favorites toolbar stays stable in Bulgarian on narrow screens",async({page})=>{
+test("Android favorites toolbar stays stable on narrow screens with legacy language URL",async({page})=>{
   await page.setViewportSize({width:320,height:800});
   await enableAndroidControls(page);
   await page.goto(androidOrigin+"/index.html?lang=bg&origin=София&destination=Бургас");
   const bar=page.locator("#trips");
-  const save=bar.getByRole("button",{name:"Запази",exact:true});
+  const save=bar.getByRole("button",{name:"Save",exact:true});
   await expect(save).toBeVisible();
   const before=await bar.boundingBox();
-  const update=bar.getByRole("button",{name:"Провери за обновяване"});
+  const update=bar.getByRole("button",{name:"Check for updates"});
   const pos=await update.boundingBox();
   await save.click();
-  await expect(bar.getByRole("button",{name:"Запазен",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(bar.getByRole("button",{name:"Saved ✓",exact:true})).toHaveAttribute("aria-pressed","true");
   expect(await bar.boundingBox()).toEqual(before);
   expect(await update.boundingBox()).toEqual(pos);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1)).toBeTruthy();
@@ -230,4 +231,56 @@ test("capture current README screenshots",async({page},testInfo)=>{
   await expect(page.locator("#trips").getByRole("button",{name:"Favorites"})).toBeVisible();
   await expect(page.locator("#scene .pin").first()).toBeVisible();
   await page.screenshot({path:"docs/mobile.png",fullPage:true,animations:"disabled"});
+});
+
+
+test("Use my location selects the correct city only after user action",async({page,context})=>{
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({latitude:42.1,longitude:24.7});
+  let reverseCalls=0;
+  await page.route("https://api.bigdatacloud.net/**",async route=>{
+    reverseCalls++;
+    const url=new URL(route.request().url());
+    expect(Number(url.searchParams.get("latitude"))).toBe(42.1);
+    expect(Number(url.searchParams.get("longitude"))).toBe(24.7);
+    await route.fulfill({json:{city:"Plovdiv",countryCode:"BG"}});
+  });
+  await open(page);
+  await expect(page.locator("h1")).toHaveText("SofiaBurgas");
+  expect(reverseCalls).toBe(0);
+  await page.getByRole("button",{name:"Use my location"}).click();
+  await expect(page.locator('input[name="origin"]')).toHaveValue("Plovdiv");
+  await expect(page.locator("#location-status")).toContainText("Starting city selected");
+  await expect(page.locator('select[name="originChoice"]')).toHaveValue(/42\.10, 24\.70/);
+  await page.getByRole("button",{name:"Show route"}).click();
+  await expect(page.locator("h1")).toHaveText("PlovdivBurgas");
+  expect(reverseCalls).toBe(1);
+  expect(page.url()).not.toContain("42.1");
+});
+test("location denial leaves manual city input intact",async({page})=>{
+  await page.addInitScript(()=>{
+    Object.defineProperty(navigator,"geolocation",{value:{getCurrentPosition:(_,reject)=>reject({code:1})},configurable:true});
+  });
+  await open(page);
+  await page.getByRole("button",{name:"Use my location"}).click();
+  await expect(page.locator("#location-status")).toContainText("Location permission denied");
+  await expect(page.locator('input[name="origin"]')).toHaveValue("Sofia");
+  await expect(page.getByRole("button",{name:"Use my location"})).toBeEnabled();
+});
+test("location works in City mode and handles reverse geocoder failure",async({page,context})=>{
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({latitude:42.1,longitude:24.7});
+  let fail=true;
+  await page.route("https://api.bigdatacloud.net/**",route=>fail?route.fulfill({status:503}):route.fulfill({json:{city:"Plovdiv",countryCode:"BG"}}));
+  await page.goto("/?city=true&origin=Sofia");
+  await expect(page.locator("h1")).toHaveText("Sofia");
+  await page.getByRole("button",{name:"Use my location"}).click();
+  await expect(page.locator("#location-status")).toContainText("Unable to find your city");
+  await expect(page.locator('input[name="origin"]')).toHaveValue("Sofia");
+  fail=false;
+  await page.getByRole("button",{name:"Use my location"}).click();
+  await expect(page.locator('input[name="origin"]')).toHaveValue("Plovdiv");
+  await page.getByRole("button",{name:"Forecast",exact:true}).click();
+  await expect(page.locator("h1")).toHaveText("Plovdiv");
+  await expect(page.locator("#map")).toHaveCount(0);
 });

@@ -26,9 +26,8 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
   };
   const icon = (key) =>
     `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[key]}"/></svg>`;
-  const en = d.lang === "en",
-    t = (bg, english) => (en ? english : bg);
-  root.lang = en ? "en" : "bg";
+  const en = true, t = (_, english) => english;
+  root.lang = "en";
   const conditions = {
     Ясно: "Clear",
     "Разкъсана облачност": "Partly cloudy",
@@ -76,7 +75,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     Weather<span>Route</span></div>
     <nav><button type="button" class="${d.city ? "" : "on"}">${icon("route")}${t("Маршрут", "Route")}</button>
     <button type="button" class="${d.city ? "on" : ""}">${icon("city")}${t("Град", "City")}</button></nav>
-    <div class="date" hidden>${new Intl.DateTimeFormat(d.lang, { day: "numeric", month: "long", year: "numeric", timeZone: d.zone || "UTC" }).format(new Date())}</div><div class="actions"><button id="lang">${en ? "BG" : "EN"}</button><button id="share">${t("Сподели", "Share")}</button></div></header>
+    <div class="date" hidden>${new Intl.DateTimeFormat("en", { day: "numeric", month: "long", year: "numeric", timeZone: d.zone || "UTC" }).format(new Date())}</div><div class="actions"><button id="share">${t("Сподели", "Share")}</button></div></header>
     <form class="${d.city ? "city" : ""}">${field("origin", d.city ? t("Град", "City") : t("От", "From"), "from")}
     ${
       d.city
@@ -89,6 +88,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     }
     <button class="primary">${d.city ? t("Прогноза", "Forecast") : t("Покажи маршрута", "Show route")}</button>
     ${d.city ? "" : `<details class="via" ${d.via1 || d.via2 ? "open" : ""}><summary>${t("Междинни спирки", "Waypoints")}</summary><div>${field("via1", t("Спирка 1", "Stop 1"), "pin")}${field("via2", t("Спирка 2", "Stop 2"), "pin")}</div></details>`}</form>
+    <div class="location-action"><button type="button" id="locate">${icon("from")} Use my location</button><small id="location-status" role="status" aria-live="polite"></small></div>
     <div id="options"></div>
     <div id="result"></div>
     <footer>${t("Прогноза от", "Forecast by")} <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> · GeoNames　 /　 ${t("Маршрут от", "Route by")} <a href="https://project-osrm.org/" target="_blank">OSRM</a></footer>`;
@@ -157,7 +157,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       const query = input.value.trim();
       if (Array.from(query).length < 3) return;
       const id = sequence;
-      const language = /[А-я]/.test(query) ? "bg" : d.lang;
+      const language = /[А-я]/.test(query) ? "bg" : "en";
       const cacheKey = language + ":" + query.toLocaleLowerCase();
       timer = setTimeout(async () => {
         try {
@@ -202,9 +202,73 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     });
     input.addEventListener("blur", close);
   }
+  // One-shot consent; only city-centre data is stored or included in share links.
+  const locate = $("#locate");
+  const locationStatus = $("#location-status");
+  locate.onclick = async () => {
+    const input = form.elements.namedItem("origin");
+    const initial = input.value;
+    const select = form.elements.namedItem("originChoice");
+    const initialChoice = select.value;
+    if (!navigator.geolocation || !window.isSecureContext) {
+      locationStatus.textContent = "Location is unavailable. Enter a city manually.";
+      return;
+    }
+    locate.disabled = true;
+    locationStatus.textContent = "Finding your city…";
+    try {
+      const position = await new Promise((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: false, timeout: 15000, maximumAge: 0
+        }));
+      if (!locate.isConnected) return;
+      const {latitude, longitude} = position.coords;
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+          Math.abs(latitude) > 90 || Math.abs(longitude) > 180) throw Error("location");
+      const reverse = await fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?" +
+        new URLSearchParams({latitude, longitude, localityLanguage:"en"}), {
+          signal: AbortSignal.timeout(10000), credentials:"omit"
+        });
+      if (!reverse.ok) throw Error("location");
+      const place = await reverse.json();
+      const city = [place.city, place.locality].find(v => typeof v === "string" && v.trim());
+      const country = typeof place.countryCode === "string" && /^[A-Z]{2}$/.test(place.countryCode)
+        ? place.countryCode : "";
+      if (!city || !country) throw Error("location");
+      const geo = await fetch("https://geocoding-api.open-meteo.com/v1/search?" +
+        new URLSearchParams({name:city,count:100,language:"en",countryCode:country}), {
+          signal: AbortSignal.timeout(10000), credentials:"omit"
+        });
+      if (!geo.ok) throw Error("location");
+      const {results=[]} = await geo.json();
+      const distance = p => {
+        const rad = Math.PI / 180;
+        const h = Math.sin((p.latitude-latitude)*rad/2)**2 +
+          Math.cos(latitude*rad)*Math.cos(p.latitude*rad)*Math.sin((p.longitude-longitude)*rad/2)**2;
+        return 6371*2*Math.asin(Math.sqrt(Math.min(1,h)));
+      };
+      const candidates = results.filter(p => p.timezone && typeof p.name==="string" &&
+        Number.isFinite(p.latitude) && Math.abs(p.latitude)<=90 &&
+        Number.isFinite(p.longitude) && Math.abs(p.longitude)<=180 &&
+        (!p.country_code || p.country_code===country));
+      const nearest = candidates.sort((a,b)=>distance(a)-distance(b))[0];
+      if (!nearest || distance(nearest)>100) throw Error("location");
+      if (!locate.isConnected || input.value!==initial || select.value!==initialChoice) return;
+      const label = [...new Set([nearest.name,nearest.admin1,nearest.country].filter(Boolean))].join(", ") +
+        " (" + nearest.latitude.toFixed(2) + ", " + nearest.longitude.toFixed(2) + ")";
+      input.value = nearest.name;
+      selectedPlaces.set("origin",{name:nearest.name,label});
+      select.replaceChildren(new Option(label,label,true,true));
+      locationStatus.textContent = d.city ? "City selected. Tap Forecast." : "Starting city selected. Tap Show route.";
+    } catch (error) {
+      if (locate.isConnected) locationStatus.textContent = error?.code===1
+        ? "Location permission denied. Enter a city manually."
+        : "Unable to find your city. Enter it manually or try again.";
+    } finally { if (locate.isConnected) locate.disabled = false; }
+  };
   function paramsFor(city, swap) {
     const params = {
-      lang: d.lang,
+      lang: "en",
       via1: d.via1 || "",
       via2: d.via2 || "",
       via1Choice: d.via1Choice || "",
@@ -237,12 +301,11 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     }
     return params;
   }
-  function send(city = d.city, swap = false, alt = 0, lang = d.lang) {
-    const params = { ...paramsFor(city, swap), lang, alt };
+  function send(city = d.city, swap = false, alt = 0) {
+    const params = { ...paramsFor(city, swap), alt };
     $(".primary").textContent = t("Зареждане…", "Loading…");
     setTriggerValue("submit", params);
   }
-  $("#lang").onclick = () => send(d.city, false, d.alt, en ? "bg" : "en");
   $("#share").onclick = async () => {
     const params = paramsFor(d.city, false);
     params.alt = d.alt || 0;

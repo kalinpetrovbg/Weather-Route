@@ -34,9 +34,9 @@ def fetch(url, **params):
         raise ForecastError(f"Услугата за {service} не отговаря. Опитай отново.") from exc
 
 
-def cities(query, lang="bg"):
+def cities(query, lang="en", count=8):
     data = fetch("https://geocoding-api.open-meteo.com/v1/search",
-                 name=query.strip(), count=8, language=lang)
+                 name=query.strip(), count=count, language=lang)
     return {
         ", ".join(dict.fromkeys(filter(None, [c["name"], c.get("admin1"), c.get("country")])))
         + f" ({c['latitude']:.2f}, {c['longitude']:.2f})":
