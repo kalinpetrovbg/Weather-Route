@@ -23,10 +23,10 @@ public final class MainActivity extends Activity {
     private static final String LOCAL = "appassets.androidplatform.net";
     private static final String PUBLIC = "https://kalinpetrovbg.github.io/Weather-Route/";
     private static final List<String> ASSETS = Arrays.asList(
-        "/index.html", "/demo.js", "/dashboard.js", "/style.css", "/privacy.html", "/mobile.js");
+        "/index.html", "/demo.js", "/dashboard.js", "/style.css", "/privacy.html", "/mobile.js", "/vendor/maplibre-gl.js", "/vendor/maplibre-gl.css");
     private static final List<String> SERVICES = Arrays.asList(
         "api.open-meteo.com", "geocoding-api.open-meteo.com",
-        "router.project-osrm.org", "tile.openstreetmap.org", "api.bigdatacloud.net");
+        "router.project-osrm.org", "tiles.openfreemap.org", "api.bigdatacloud.net");
     private WebView web;
     private static final int LOCATION_REQUEST = 52;
     private GeolocationPermissions.Callback locationCallback;
@@ -199,7 +199,7 @@ public final class MainActivity extends Activity {
                         .putExtra(Intent.EXTRA_TEXT, link);
                     startActivity(Intent.createChooser(share, "Weather Route"));
                 } else if (Arrays.asList("open-meteo.com", "project-osrm.org",
-                        "www.openstreetmap.org", "kalinpetrovbg.github.io", "docs.github.com",
+                        "www.openstreetmap.org", "openfreemap.org", "openmaptiles.org", "www.openmaptiles.org", "kalinpetrovbg.github.io", "docs.github.com",
                         "osmfoundation.org", "kalin-petrov.com", "github.com").contains(uri.getHost())) {
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, uri));

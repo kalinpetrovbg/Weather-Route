@@ -61,6 +61,12 @@ jobs:
           else
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
+      - uses: actions/setup-node@v4
+        if: steps.plan.outputs.publish == 'true'
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+        if: steps.plan.outputs.publish == 'true'
       - uses: actions/setup-java@v4
         if: steps.plan.outputs.publish == 'true'
         with:

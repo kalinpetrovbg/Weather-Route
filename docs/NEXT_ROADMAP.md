@@ -54,3 +54,7 @@ TomTom Orbis Routing API is the preferred hosted routing candidate for evaluatio
 - Status: candidate selected for PoC; no live API tests, production switch or paid subscription yet.
 
 References: https://docs.tomtom.com/pricing ; https://docs.tomtom.com/routing-api/documentation/tomtom-orbis-maps/v3/product-information/introduction ; https://docs.tomtom.com/routing-api/documentation/tomtom-orbis-maps/v3/calculate-route
+
+## P01 — map migration pilot
+
+OpenFreeMap + MapLibre replaces direct public OSM raster requests in the static Web/Android candidate. MapLibre is packaged locally at build time; a labelled schematic preserves route interactions when WebGL is unavailable. Integration is on a review branch pending CI and live device testing. No API credentials, EC2 access or paid subscription needed for this step. Weather, routing (OSRM until TomTom tests pass), and geocoding are unchanged.

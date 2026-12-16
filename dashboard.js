@@ -592,7 +592,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
         ? ""
         : `<div id="map"><div id="scene"></div>
       <div class="tools"><button aria-label="${t("Приближи", "Zoom in")}">+</button><button aria-label="${t("Отдалечи", "Zoom out")}">−</button><button aria-label="${t("Покажи целия маршрут", "Fit route")}">${icon("fit")}</button></div>
-      <div class="credits"><a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a></div></div>`
+      <div id="map-status" role="status" hidden></div><div class="credits"><a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div></div>`
     }
     <section id="details"></section></div>
     ${d.city ? '<section class="city-hours">' : ""}
@@ -632,107 +632,122 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     choose(0);
     return;
   }
-  // Normalized Web Mercator. Fit the full road on each viewport resize.
+  const scene = $("#scene");
+  scene.innerHTML = '<div class="vector-basemap"></div><div class="route-overlay"></div>';
+  const basemap = scene.querySelector(".vector-basemap");
+  const overlay = scene.querySelector(".route-overlay");
+  const notice = $("#map-status");
+  const credits = $("#map .credits");
   const project = ([lon, lat]) => [
     (lon + 180) / 360,
-    (1 -
-      Math.asinh(Math.tan((Math.min(85, Math.max(-85, lat)) * Math.PI) / 180)) /
-        Math.PI) /
-      2,
+    (1 - Math.asinh(Math.tan(Math.min(85, Math.max(-85, lat)) * Math.PI / 180)) / Math.PI) / 2,
   ];
-  const path = d.path.map(project),
-    scene = $("#scene");
-  let left = 1,
-    right = 0,
-    top = 1,
-    bottom = 0;
-  for (const [x, y] of path) {
-    left = Math.min(left, x);
-    right = Math.max(right, x);
-    top = Math.min(top, y);
-    bottom = Math.max(bottom, y);
-  }
-  let zoom = 0,
-    dx = 0,
-    dy = 0;
-  draw = () => {
-    const w = scene.clientWidth,
-      h = scene.clientHeight;
-    if (!w || !h) return;
-    const scale = Math.min(
-      2 ** 22,
-      Math.min((w - 126) / (right - left), (h - 120) / (bottom - top)) *
-        2 ** zoom,
-    );
-    if (scale <= 0) return;
-    const z = Math.max(0, Math.min(18, Math.ceil(Math.log2(scale / 256)))),
-      size = scale / 2 ** z;
-    const ox = w / 2 - ((left + right) * scale) / 2 + dx,
-      oy = h / 2 - ((top + bottom) * scale) / 2 + dy;
-    const screen = ([x, y]) => [
-      (ox + x * scale).toFixed(1),
-      (oy + y * scale).toFixed(1),
-    ];
-    let tiles = "";
-    for (let i = Math.floor(-ox / size); i < (w - ox) / size; i++)
-      for (let j = Math.floor(-oy / size); j < (h - oy) / size; j++) {
-        if (j < 0 || j >= 2 ** z) continue;
-        tiles += `<img draggable="false" alt="" src="https://tile.openstreetmap.org/${z}/${(i + 2 ** z) % 2 ** z}/${j}.png" style="left:${ox + i * size}px;top:${oy + j * size}px;width:${size + 0.5}px;height:${size + 0.5}px">`;
-      }
-    scene.innerHTML =
-      `<div class="tiles">${tiles}</div><svg class="line" width="100%" height="100%"><polyline points="${path.map(screen).join(" ")}" fill="none" stroke="#44ffe0" stroke-width="4" stroke-linejoin="round"/></svg>` +
+  const path = d.path.map(project);
+  const left = Math.min(...path.map(p => p[0])), right = Math.max(...path.map(p => p[0]));
+  const top = Math.min(...path.map(p => p[1])), bottom = Math.max(...path.map(p => p[1]));
+  let map = null, zoom = 0, dx = 0, dy = 0, frame = 0, stopped = false;
+  function paint(screen) {
+    overlay.innerHTML =
+      `<svg class="line" width="100%" height="100%"><polyline points="${d.path.map(screen).join(" ")}" fill="none" stroke="#44ffe0" stroke-width="4" stroke-linejoin="round"/></svg>` +
       rows
         .map((r, i) => {
-          const [x, y] = screen(project(r.pos));
+          const [x, y] = screen(r.pos);
           const hazard = drivingRisk(r);
           return `<button aria-label="${esc(r.name)} ${hour(r)}: ${esc(riskText(r))}" title="${esc(riskText(r))}" aria-pressed="${i === selected}" class="pin ${i === selected ? "current" : ""}" data-id="${i}" data-risk-level="${hazard.level}" style="left:${x}px;top:${y}px;--risk:${hazard.color}">${i + 1}
           <span>${i === 0 || i === rows.length - 1 ? esc(r.name) + " " : ""}${val(r["°C"], "°")}</span></button>`;
         })
         .join("");
-    scene
+    overlay
       .querySelectorAll(".pin")
       .forEach((b, i) => (b.onclick = () => choose(i)));
     placePinLabels();
-  };
-  root.querySelectorAll(".tools button").forEach(
-    (b, i) =>
-      (b.onclick = () => {
-        if (i === 2) {
-          zoom = dx = dy = 0;
-        } else {
-          const next = Math.max(-1, Math.min(4, zoom + (i ? -1 : 1)));
-          dx *= 2 ** (next - zoom);
-          dy *= 2 ** (next - zoom);
-          zoom = next;
-        }
-        draw();
-      }),
-  );
-  let frame = 0;
-  function queueDraw() {
-    if (!frame)
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        draw();
-      });
   }
-  scene.onpointerdown = (e) => {
-    if (e.target.closest("button")) return;
-    scene.setPointerCapture(e.pointerId);
-    const x = e.clientX - dx,
-      y = e.clientY - dy;
-    scene.onpointermove = (p) => {
-      dx = p.clientX - x;
-      dy = p.clientY - y;
-      queueDraw();
-    };
+  function schematic() {
+    const w = scene.clientWidth, h = scene.clientHeight;
+    if (!w || !h) return;
+    const scale = Math.min(2 ** 22,
+      Math.min(Math.max(1,w - 126) / Math.max(1e-9,right-left), Math.max(1,h - 120) / Math.max(1e-9,bottom-top)) * 2 ** zoom);
+    const ox = w / 2 - (left + right) * scale / 2 + dx;
+    const oy = h / 2 - (top + bottom) * scale / 2 + dy;
+    paint(pos => {
+      const [x,y] = project(pos);
+      return [(ox + x * scale).toFixed(1), (oy + y * scale).toFixed(1)];
+    });
+  }
+  draw = () => {
+    if (stopped) return;
+    if (map) paint(pos => {
+      const p = map.project(pos);
+      return [p.x.toFixed(1), p.y.toFixed(1)];
+    });
+    else schematic();
   };
-  scene.onlostpointercapture = () => (scene.onpointermove = null);
+  function queueDraw() {
+    if (!frame && !stopped) frame = requestAnimationFrame(() => {frame = 0; draw();});
+  }
+  function fit() {
+    if (!map) {zoom = dx = dy = 0; draw(); return;}
+    const bounds = new globalThis.maplibregl.LngLatBounds();
+    for (const pos of d.path) bounds.extend(pos);
+    const padding = Math.min(60, Math.floor(Math.min(scene.clientWidth,scene.clientHeight) / 4));
+    map.fitBounds(bounds, {padding, duration:0, maxZoom:15});
+    queueDraw();
+  }
+  function useSchematic() {
+    if (map) {try {map.remove();} catch {} map = null;}
+    basemap.hidden = true;
+    scene.dataset.mapEngine = "schematic";
+    credits.hidden = true;
+    notice.hidden = false;
+    notice.textContent = "Basemap unavailable · route schematic";
+    schematic();
+  }
+  try {
+    if (!globalThis.maplibregl?.Map) throw Error("MapLibre unavailable");
+    map = new globalThis.maplibregl.Map({
+      container:basemap, style:"https://tiles.openfreemap.org/styles/liberty",
+      center:d.path[0], zoom:4, attributionControl:false,
+      dragRotate:false, pitchWithRotate:false, touchPitch:false,
+      renderWorldCopies:false, maxPitch:0,
+    });
+    map.touchZoomRotate?.disableRotation();
+    scene.dataset.mapEngine = "maplibre";
+    notice.hidden = false;
+    notice.textContent = "Loading map…";
+    map.on("move",queueDraw);
+    map.on("load",()=>{notice.hidden=true; queueDraw();});
+    map.on("error",()=>{notice.hidden=false; notice.textContent="Some map data is unavailable";});
+    map.on("webglcontextlost",useSchematic);
+    fit();
+  } catch {useSchematic();}
+  root.querySelectorAll(".tools button").forEach((button,i)=>{
+    button.onclick=()=>{
+      if(i===2){fit();return;}
+      if(map) map.jumpTo({zoom:Math.max(map.getMinZoom(),Math.min(map.getMaxZoom(),map.getZoom()+(i?-1:1)))});
+      else {
+        const next=Math.max(-1,Math.min(4,zoom+(i?-1:1)));
+        dx*=2**(next-zoom);dy*=2**(next-zoom);zoom=next;draw();
+      }
+    };
+  });
+  scene.onpointerdown = e => {
+    if(map || e.target.closest("button")) return;
+    scene.setPointerCapture(e.pointerId);
+    const x=e.clientX-dx,y=e.clientY-dy;
+    scene.onpointermove=p=>{dx=p.clientX-x;dy=p.clientY-y;queueDraw();};
+  };
+  scene.onlostpointercapture=()=>{scene.onpointermove=null;};
   choose(0);
-  const observer = new ResizeObserver(queueDraw);
+  draw();
+  const observer = new ResizeObserver(()=>{
+    if(map) {map.resize();fit();}
+    else queueDraw();
+  });
   observer.observe(scene);
-  return () => {
+  return ()=>{
+    stopped=true;
     observer.disconnect();
     cancelAnimationFrame(frame);
+    map?.remove();
   };
 }
