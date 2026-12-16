@@ -133,7 +133,7 @@ test("route and city temperature displays use whole degrees, including negatives
   state.temp=-2.5;state.feels=0.4;
   await open(page);
   await expect(page.locator("#details .sky strong")).toHaveText("-3°");
-  await expect(page.locator("#details .sky")).toContainText("0°C");
+  await expect(page.locator("#details")).toContainText("Feels like 0°C");
   await expect(page.locator("#track")).toContainText("-3°");
   await expect(page.locator("#scene .pin").first()).toContainText("-3°");
   await page.getByRole("button",{name:"City",exact:true}).click();
