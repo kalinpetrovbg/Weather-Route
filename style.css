@@ -835,10 +835,28 @@ summary {
   .field:has(input[name="via2"]) .suggestions { left: auto; right: 0; }
 }
 
-/* City mode uses only the existing weather card and hourly forecast. */
-.layout.city-layout {grid-template-columns: minmax(0, 1fr);}
-.city-layout #details .sky {max-width: 560px; width:100%; align-self:center;}
-.city-layout #details .stats {width:100%;}
+/* Compact city forecast: a weather card and an hourly forecast, not a full-width banner. */
+.layout.city-layout {grid-template-columns:minmax(0,1fr);}
+.city-workspace,.city-hours {min-width:0;}
+.city-layout #details {width:100%;max-width:440px;align-self:start;padding:20px;}
+.city-layout #details .sky {width:100%;min-height:110px;}
+.city-layout #details .sky strong {font-size:clamp(48px,5vw,64px);}
+.city-layout #details .sky .art {max-width:145px;}
+.city-layout #details .stats {width:100%;margin-top:14px;padding-top:14px;gap:8px;}
+.city-layout #details .stats b {font-size:15px;}
+@media (min-width:981px) {
+  .city-workspace {display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:24px;align-items:start;}
+  .city-hours .sub {margin:0 0 12px;}
+  .city-hours #track {display:grid;grid-template-columns:repeat(auto-fill,minmax(106px,1fr));gap:10px;max-height:300px;overflow-x:hidden;overflow-y:auto;scroll-behavior:auto;padding:2px 6px 6px 2px;align-items:start;}
+  .city-hours .stop {min-width:0;padding:10px 6px;min-height:122px;}
+}
+@media (max-width:980px) {
+  .city-layout #details {max-width:440px;}
+}
+@media (max-width:740px) {
+  .city-layout #details {max-width:none;padding:15px 19px;}
+  .city-layout #details .sky {min-height:0;}
+}
 
 /* Compact settings disclosure and adjacent save control. */
 .settings-wrap {position:relative;}

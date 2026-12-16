@@ -80,6 +80,21 @@ test("waypoint, reverse trip, expired departure",async({page})=>{
   await expect(page.locator("h1")).toHaveText("BurgasSofia");
   await expect(page.locator("#track")).toContainText("Plovdiv");
 });
+test("desktop city weather card is compact beside hourly forecast",async({page})=>{
+  await page.setViewportSize({width:1280,height:900});
+  await page.goto("/?city=true&origin=Rome");
+  const card=page.locator("#details"), hours=page.locator(".city-hours"), track=page.locator("#track");
+  await expect(card).toBeVisible();
+  await expect(track).toHaveCSS("display","grid");
+  const a=await card.boundingBox(), b=await hours.boundingBox();
+  expect(a.width).toBeLessThanOrEqual(440);
+  expect(b.x).toBeGreaterThan(a.x+a.width);
+  await page.locator("#track .stop").last().click();
+  await expect(page.getByRole("button",{name:"Next point"})).toBeDisabled();
+  await page.setViewportSize({width:360,height:800});
+  await expect(track).toHaveCSS("display","flex");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+});
 test("city mode, no chart and bounded hourly selection",async({page})=>{
   await open(page);
   await page.getByRole("button",{name:"City",exact:true}).click();

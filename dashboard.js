@@ -530,9 +530,17 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       .querySelectorAll(".stop")
       .forEach((el, n) => el.classList.toggle("active", n === i));
     const active = $(".stop.active");
-    if (active)
-      $("#track").scrollLeft =
-        active.offsetLeft - ($("#track").clientWidth - active.offsetWidth) / 2;
+    if (active) {
+      const track = $("#track");
+      if (d.city && getComputedStyle(track).display === "grid") {
+        if (active.offsetTop < track.scrollTop)
+          track.scrollTop = active.offsetTop;
+        else if (active.offsetTop + active.offsetHeight > track.scrollTop + track.clientHeight)
+          track.scrollTop = active.offsetTop + active.offsetHeight - track.clientHeight;
+      } else {
+        track.scrollLeft = active.offsetLeft - (track.clientWidth - active.offsetWidth) / 2;
+      }
+    }
   }
   const last = rows.at(-1);
   $("#result").innerHTML =
@@ -542,6 +550,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
         ? `<select id="days" aria-label="${t("Дни", "Days")}">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === 2 ? "selected" : ""}>${n} ${n === 1 ? t("ден", "day") : t("дни", "days")}</option>`).join("")}</select>`
         : `<div class="facts">${icon("car")} ${d.distance} ${t("км", "km")} <i></i> ${en ? d.duration.replace(" ч", " h").replace(" мин", " min") : d.duration} <i></i> ${icon("clock")} ${hour(last)} <small>${t("пристигане", "arrival")}</small></div>`
     }</div>
+    ${d.city ? '<div class="city-workspace">' : ""}
     <div class="layout${d.city ? " city-layout" : ""}">${
       d.city
         ? ""
@@ -550,8 +559,10 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       <div class="credits"><a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a></div></div>`
     }
     <section id="details"></section></div>
+    ${d.city ? '<section class="city-hours">' : ""}
     <div class="sub"><h2>${d.city ? t("По часове", "Hourly forecast") : t("Прогноза по маршрута", "Route forecast")}</h2><small>${d.city ? d.zone : rows.length + t(" точки", " points")}</small></div>
     <div id="track" aria-label="${t("Прогнози", "Forecasts")}"></div>
+    ${d.city ? "</section></div>" : ""}
     ${d.city ? "" : `<p style="font-size:.85rem;line-height:1.6" aria-label="Weather risk legend"><span style="color:#51e5d1">● Normal</span> · <span style="color:#ffcb71">● Caution</span> · <span style="color:#ff876f">● High</span> · <span style="color:#ff4757">● Severe</span> · <span style="color:#9ca7ba">● Unknown</span></p>`}
     ${
       d.city
