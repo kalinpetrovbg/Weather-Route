@@ -489,6 +489,34 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       .querySelectorAll(".arrows button")
       .forEach((b, i) => (b.onclick = () => choose(selected + (i ? 1 : -1))));
   };
+  // Place temperature labels without obscuring any marker or other visible label.
+  function placePinLabels() {
+    const scene = $("#scene");
+    const pins = [...(scene?.querySelectorAll(".pin") || [])];
+    if (!pins.length) return;
+    const bounds = scene.getBoundingClientRect();
+    const markers = pins.map(pin => pin.getBoundingClientRect());
+    const overlaps = (a,b) => a.left < b.right + 3 && a.right > b.left - 3 &&
+      a.top < b.bottom + 3 && a.bottom > b.top - 3;
+    const occupied = [];
+    pins.forEach(pin => pin.querySelector("span").removeAttribute("data-placement"));
+    const order = [selected, ...pins.map((_,i)=>i).filter(i=>i!==selected)];
+    for (const i of order) {
+      if (i !== selected && scene.clientWidth < 500) continue;
+      const label = pins[i].querySelector("span");
+      for (const side of ["right","left","above","below"]) {
+        label.dataset.placement = side;
+        const rect = label.getBoundingClientRect();
+        if (rect.left >= bounds.left + 3 && rect.right <= bounds.right - 3 &&
+            rect.top >= bounds.top + 3 && rect.bottom <= bounds.bottom - 3 &&
+            !markers.some(m=>overlaps(rect,m)) && !occupied.some(m=>overlaps(rect,m))) {
+          occupied.push(rect);
+          break;
+        }
+        label.removeAttribute("data-placement");
+      }
+    }
+  }
   function choose(i) {
     selected = i;
     details();
@@ -497,6 +525,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
         pin.classList.toggle("current", n === i);
         pin.setAttribute("aria-pressed", String(n === i));
       });
+    if (!d.city) placePinLabels();
     root
       .querySelectorAll(".stop")
       .forEach((el, n) => el.classList.toggle("active", n === i));
@@ -607,13 +636,15 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       rows
         .map((r, i) => {
           const [x, y] = screen(project(r.pos));
-          return `<button aria-label="${esc(r.name)} ${hour(r)}: ${esc(riskText(r))}" title="${esc(riskText(r))}" aria-pressed="${i === selected}" class="pin ${i === selected ? "current" : ""}" data-id="${i}" style="left:${x}px;top:${y}px;--risk:${drivingRisk(r).color}">${i + 1}
+          const hazard = drivingRisk(r);
+          return `<button aria-label="${esc(r.name)} ${hour(r)}: ${esc(riskText(r))}" title="${esc(riskText(r))}" aria-pressed="${i === selected}" class="pin ${i === selected ? "current" : ""}" data-id="${i}" data-risk-level="${hazard.level}" style="left:${x}px;top:${y}px;--risk:${hazard.color}">${i + 1}
           <span>${i === 0 || i === rows.length - 1 ? esc(r.name) + " " : ""}${val(r["°C"], "°")}</span></button>`;
         })
         .join("");
     scene
       .querySelectorAll(".pin")
       .forEach((b, i) => (b.onclick = () => choose(i)));
+    placePinLabels();
   };
   root.querySelectorAll(".tools button").forEach(
     (b, i) =>

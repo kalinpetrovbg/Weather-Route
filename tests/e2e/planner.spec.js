@@ -27,7 +27,7 @@ test.beforeEach(async({page})=>{
     const start=Math.floor(Date.now()/3600000)*3600-3600;
     const time=Array.from({length:168},(_,i)=>start+i*3600);
     const hourly={time};
-    for(const [k,v] of Object.entries({temperature_2m:state.temp,apparent_temperature:state.feels,relative_humidity_2m:70,precipitation_probability:40,wind_speed_10m:12,weather_code:61,precipitation:0.5,wind_gusts_10m:20,visibility:10000,snowfall:0})) hourly[k]=time.map(()=>v);
+    for(const [k,v] of Object.entries({temperature_2m:state.temp,apparent_temperature:state.feels,relative_humidity_2m:70,precipitation_probability:40,wind_speed_10m:12,weather_code:state.code ?? 61,precipitation:0.5,wind_gusts_10m:20,visibility:10000,snowfall:0})) hourly[k]=time.map(()=>v);
     if(state.empty) hourly.time=[];
     const report={timezone:"Europe/Sofia",hourly};
     await r.fulfill({json:n===1?report:Array.from({length:n},()=>report)});
@@ -51,6 +51,26 @@ test("route, map, forecast selection, alternatives and departure comparison",asy
   await page.locator("#track .stop").last().click();
   await expect(page.locator("#details .top b")).toHaveText("Burgas");
   await expect(page.locator("#scene .pin").last()).toHaveAttribute("aria-pressed","true");
+});
+test("high-risk pins remain colored and labels do not cover markers",async({page})=>{
+  state.code=65;
+  await open(page);
+  const pins=page.locator("#scene .pin");
+  await expect(pins.last()).toHaveAttribute("data-risk-level","2");
+  await expect(pins.last()).toHaveCSS("background-color","rgb(255, 135, 111)");
+  await expect(pins.last()).toHaveAttribute("aria-pressed","false");
+  await expect(page.locator("#track .stop").last()).toContainText("High risk");
+  const checkLabels=()=>page.evaluate(()=>{
+    const markers=[...document.querySelectorAll("#scene .pin")].map(p=>p.getBoundingClientRect());
+    return [...document.querySelectorAll("#scene .pin span[data-placement]")].every(l=>{
+      const a=l.getBoundingClientRect();
+      return markers.every(b=>a.right<=b.left || a.left>=b.right || a.bottom<=b.top || a.top>=b.bottom);
+    });
+  });
+  expect(await checkLabels()).toBe(true);
+  await page.locator("#track .stop").last().click();
+  expect(await checkLabels()).toBe(true);
+  await expect(pins.first()).toHaveCSS("background-color","rgb(255, 135, 111)");
 });
 test("waypoint, reverse trip, expired departure",async({page})=>{
   await page.goto("/?lang=en&origin=Sofia&destination=Burgas&via1=Plovdiv&depart=1");

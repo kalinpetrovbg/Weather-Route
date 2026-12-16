@@ -880,3 +880,15 @@ summary {
   #weather .headline .facts small {font-size:14px;font-weight:500;}
   #weather .headline .facts i {height:23px;margin:0 6px;}
 }
+
+/* Marker risk stays visible even when another route point is selected. */
+#scene .pin {z-index:1;}
+#scene .pin[data-risk-level="1"] {z-index:2;}
+#scene .pin[data-risk-level="2"], #scene .pin[data-risk-level="3"] {background:var(--risk);color:#081324;z-index:3;}
+#scene .pin.current {z-index:4;box-shadow:0 0 0 4px #ffffff30,0 0 10px var(--risk);}
+#scene .pin span {display:none;pointer-events:none;inset:auto;transform:none;}
+#scene .pin span[data-placement] {display:block;}
+#scene .pin span[data-placement="right"] {left:calc(100% + 9px);top:50%;transform:translateY(-50%);}
+#scene .pin span[data-placement="left"] {right:calc(100% + 9px);top:50%;transform:translateY(-50%);}
+#scene .pin span[data-placement="above"] {bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);}
+#scene .pin span[data-placement="below"] {top:calc(100% + 9px);left:50%;transform:translateX(-50%);}
