@@ -86,6 +86,8 @@ test("desktop city weather card is compact beside hourly forecast",async({page})
   const card=page.locator("#details"), hours=page.locator(".city-hours"), track=page.locator("#track");
   await expect(card).toBeVisible();
   await expect(track).toHaveCSS("display","grid");
+  await expect(hours).toHaveCSS("background-color","rgb(16, 26, 41)");
+  await expect(hours).toHaveCSS("border-top-width","1px");
   const a=await card.boundingBox(), b=await hours.boundingBox();
   expect(a.width).toBeLessThanOrEqual(440);
   expect(b.x).toBeGreaterThan(a.x+a.width);

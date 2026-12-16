@@ -838,6 +838,20 @@ summary {
 /* Compact city forecast: a weather card and an hourly forecast, not a full-width banner. */
 .layout.city-layout {grid-template-columns:minmax(0,1fr);}
 .city-workspace,.city-hours {min-width:0;}
+.city-hours {
+  background:#101a29;
+  border:1px solid var(--line);
+  border-radius:20px;
+  padding:18px;
+}
+.city-hours .sub {margin:0 0 14px;gap:12px;}
+.city-hours .stop:not(.active):not(:hover) {background:#142133;}
+@media (max-width:980px) {
+  .city-hours {margin-top:16px;}
+}
+@media (max-width:740px) {
+  .city-hours {padding:12px;border-radius:16px;}
+}
 .city-layout #details {width:100%;max-width:440px;align-self:start;padding:20px;}
 .city-layout #details .sky {width:100%;min-height:110px;}
 .city-layout #details .sky strong {font-size:clamp(48px,5vw,64px);}
