@@ -111,6 +111,10 @@ const keys = [
   "precipitation_probability",
   "wind_speed_10m",
   "weather_code",
+  "precipitation",
+  "wind_gusts_10m",
+  "visibility",
+  "snowfall",
 ];
 async function forecasts(points) {
   const unique = [
@@ -123,6 +127,9 @@ async function forecasts(points) {
       latitude: batch.map((p) => p[1]),
       longitude: batch.map((p) => p[0]),
       hourly: keys,
+      temperature_unit: "celsius",
+      wind_speed_unit: "kmh",
+      precipitation_unit: "mm",
       forecast_days: 7,
       timeformat: "unixtime",
       timezone: "auto",
@@ -198,7 +205,7 @@ export function reading(report, stamp) {
     stamp - h.time[lo - 1] <= h.time[lo] - stamp) ? lo - 1 : lo;
   if (h.time[i] == null || Math.abs(h.time[i] - stamp) > 1800)
     throw Error("range");
-  const [temp, feels, rh, rain, wind, code] = keys.map((k) => h[k][i]);
+  const [temp, feels, rh, rain, wind, code, precipitation, windGusts, visibility, snowfall] = keys.map((k) => h[k][i]);
   return {
     Час: clock(stamp, report.timezone),
     Време: condition(code),
@@ -207,6 +214,7 @@ export function reading(report, stamp) {
     "Влажност %": rh,
     "Валеж %": rain,
     "Вятър км/ч": wind,
+    weatherCode: code, rawTemperature: temp, precipitation, windGusts, visibility, snowfall,
   };
 }
 async function plan(d) {

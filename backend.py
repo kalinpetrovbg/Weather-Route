@@ -10,7 +10,8 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 FIELDS = ("temperature_2m", "apparent_temperature", "relative_humidity_2m",
-          "precipitation_probability", "wind_speed_10m", "weather_code")
+          "precipitation_probability", "wind_speed_10m", "weather_code",
+          "precipitation", "wind_gusts_10m", "visibility", "snowfall")
 
 
 class ForecastError(Exception):
@@ -154,8 +155,10 @@ def reading(item, stamp):
     values = [hourly[k][i] for k in FIELDS]
     if any(v is not None and not isfinite(v) for v in values):
         raise ForecastError("Невалидни данни за времето.")
-    temp, feels, humidity, rain, wind, code = values
+    temp, feels, humidity, rain, wind, code, precipitation, gusts, visibility, snowfall = values
     zone = ZoneInfo(item["timezone"])
     return {"Час": datetime.fromtimestamp(stamp, zone).strftime("%d.%m %H:%M %Z"),
             "Време": condition(code), "°C": round_temperature(temp), "Усеща се °C": round_temperature(feels),
-            "Валеж %": rain, "Вятър км/ч": wind, "Влажност %": humidity}
+            "Валеж %": rain, "Вятър км/ч": wind, "Влажност %": humidity,
+            "weatherCode": code, "rawTemperature": temp, "precipitation": precipitation,
+            "windGusts": gusts, "visibility": visibility, "snowfall": snowfall}

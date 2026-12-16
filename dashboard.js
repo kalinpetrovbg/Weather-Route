@@ -1,3 +1,37 @@
+// Forecast-based driving weather advisory, not a road-surface or safety guarantee.
+export function drivingRisk(row) {
+  const { weatherCode: code, rawTemperature: temp, precipitation: rain,
+    windGusts: gust, visibility: vis, snowfall: snow } = row;
+  const wind = row["Вятър км/ч"];
+  const finite = Number.isFinite;
+  const issues = [];
+  const add = (level, reason) => issues.push({ level, reason });
+  if ([95, 96, 99].includes(code)) add(3, "Thunderstorm");
+  if ([56, 57, 66, 67].includes(code)) add(3, "Freezing precipitation");
+  if (code === 48) add(2, "Freezing fog");
+  else if (code === 45) add(1, "Fog");
+  if ([75, 86].includes(code) || (finite(snow) && snow >= 2)) add(2, "Heavy snow");
+  else if ([73, 85].includes(code) || (finite(snow) && snow >= 1)) add(2, "Snowfall");
+  else if ([71, 77].includes(code) || (finite(snow) && snow > 0)) add(1, "Light snow");
+  if (finite(rain) && rain >= 25) add(3, "Extreme precipitation");
+  else if ([65, 82].includes(code) || (finite(rain) && rain >= 7.5)) add(2, "Heavy precipitation");
+  else if ([63, 81].includes(code) || (finite(rain) && rain >= 2.5)) add(1, "Moderate precipitation");
+  if ((finite(gust) && gust >= 90) || (finite(wind) && wind >= 75)) add(3, "Severe wind");
+  else if ((finite(gust) && gust >= 65) || (finite(wind) && wind >= 50)) add(2, "Strong wind");
+  else if ((finite(gust) && gust >= 45) || (finite(wind) && wind >= 35)) add(1, "Gusty wind");
+  if (finite(vis) && vis < 50) add(3, "Extremely low visibility");
+  else if (finite(vis) && vis < 200) add(2, "Very low visibility");
+  else if (finite(vis) && vis < 1000) add(1, "Low visibility");
+  if (finite(temp) && temp <= 1 && ((finite(rain) && rain > 0) || (finite(snow) && snow > 0) || [45, 48, 51, 53, 55, 61, 63, 65, 71, 73, 75, 77, 80, 81, 82, 85, 86].includes(code)))
+    add(2, "Possible ice");
+  const incomplete = ![0,1,2,3,45,48,51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99].includes(code) ||
+    ![temp, rain, wind, gust, vis, snow].every(finite);
+  const level = issues.length ? Math.max(...issues.map(i => i.level)) : incomplete ? -1 : 0;
+  const colors = { "-1": "#9ca7ba", 0: "#51e5d1", 1: "#ffcb71", 2: "#ff876f", 3: "#ff4757" };
+  const labels = { "-1": "Incomplete data", 0: "No significant weather hazard forecast", 1: "Caution", 2: "High weather risk", 3: "Severe weather risk" };
+  return { level, color: colors[level], label: labels[level], reasons: [...new Set(issues.sort((a,b) => b.level-a.level).map(i => i.reason))], incomplete };
+}
+
 export default function render({ parentElement, data: d, setTriggerValue }) {
   const root = parentElement.querySelector("#weather");
   const $ = (sel) => root.querySelector(sel);
@@ -50,14 +84,11 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     });
   const val = (v, unit = "") => (v == null ? "—" : v + unit);
   const hour = (row) => row["Час"].split(" ")[1];
-  const risk = (v) =>
-    v == null
-      ? "#9ca7ba"
-      : v >= 60
-        ? "#ff876f"
-        : v >= 30
-          ? "#ffcb71"
-          : "#51e5d1";
+  const riskText = (r) => {
+    const risk = drivingRisk(r);
+    return risk.label + (risk.reasons.length ? " · " + risk.reasons.join(", ") : "") +
+      (risk.incomplete && risk.level >= 0 ? " · Some forecast data missing" : "");
+  };
   const selectedPlaces = new Map();
   const suggestionsCache = new Map();
   const field = (
@@ -418,6 +449,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     draw = () => {};
   const details = () => {
     const r = rows[selected];
+    const hazard = drivingRisk(r);
     $("#details").innerHTML =
       `<div class="top"><b>${esc(r.name)}</b><div class="arrows">
       <button aria-label="${t("Предишна точка", "Previous point")}" ${selected === 0 ? "disabled" : ""}>${icon("back")}</button>
@@ -435,7 +467,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
           ([i, title, k, u]) =>
             `<div>${icon(i)}${title}<b>${val(r[k], u)}</b></div>`,
         )
-        .join("")}</div>`;
+        .join("")}</div>${d.city ? "" : `<div class="weather-risk" style="border-top:1px solid rgba(160,180,210,.2);margin-top:12px;padding-top:12px;color:${hazard.color};font-size:.9rem;line-height:1.5">${esc(riskText(r))}</div>`}`;
     root
       .querySelectorAll(".arrows button")
       .forEach((b, i) => (b.onclick = () => choose(selected + (i ? 1 : -1))));
@@ -474,12 +506,13 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     <section id="details"></section></div>
     <div class="sub"><h2>${d.city ? t("По часове", "Hourly forecast") : t("Прогноза по маршрута", "Route forecast")}</h2><small>${d.city ? d.zone : rows.length + t(" точки", " points")}</small></div>
     <div id="track" aria-label="${t("Прогнози", "Forecasts")}"></div>
+    ${d.city ? "" : `<p style="font-size:.85rem;line-height:1.6" aria-label="Weather risk legend"><span style="color:#51e5d1">● Normal</span> · <span style="color:#ffcb71">● Caution</span> · <span style="color:#ff876f">● High</span> · <span style="color:#ff4757">● Severe</span> · <span style="color:#9ca7ba">● Unknown</span></p>`}
     ${
       d.city
         ? ""
         : `<div class="later"><div><h2>${t("Кога да тръгна?", "When to leave?")}</h2><small>${t("Максимална вероятност за валеж по пътя", "Peak precipitation probability at sampled points")}</small></div>
-    ${d.later.map(([t, v]) => `<div>${t} <b style="color:${risk(v)}">${val(v, "%")}</b></div>`).join("")}</div>
-    <p>${t("Часовете са местни. Прогнозата е за най-близкия кръгъл час. Времето за път е без трафик на живо и почивки.", "Local times, nearest hourly forecast. Driving time excludes live traffic and breaks.")}</p>`
+    ${d.later.map(([t, v]) => `<div>${t} <b>${val(v, "%")}</b></div>`).join("")}</div>
+    <p>${t("Часовете са местни. Прогнозата е за най-близкия кръгъл час. Времето за път е без трафик на живо и почивки.", "Local times, nearest hourly forecast. Driving time excludes live traffic and breaks. Weather risk is advisory, not a road-condition or safety guarantee.")}</p>`
     }`;
   function timeline() {
     const list = d.city ? rows.slice(0, days * 24) : rows;
@@ -488,7 +521,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
         (r, i) => `<button class="stop" data-i="${i}">
       <small>${d.city ? r["Час"].slice(0, 5) : esc(r.name)}</small><b>${hour(r)}</b>
       <div>${art(r, i)}${val(r["°C"], "°")}</div>
-      <small style="color:${risk(r["Валеж %"])}">${icon("drop")}${val(r["Валеж %"], "%")}</small></button>`,
+      <small>${icon("drop")}${val(r["Валеж %"], "%")}</small>${d.city ? "" : `<small style="color:${drivingRisk(r).color}" title="${esc(riskText(r))}">● ${esc(["Normal","Caution","High risk","Severe risk"][drivingRisk(r).level] || "Unknown")}</small>`}</button>`,
       )
       .join("");
     root
@@ -557,7 +590,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       rows
         .map((r, i) => {
           const [x, y] = screen(project(r.pos));
-          return `<button aria-label="${esc(r.name)} ${hour(r)}" aria-pressed="${i === selected}" class="pin ${i === selected ? "current" : ""}" data-id="${i}" style="left:${x}px;top:${y}px;--risk:${risk(r["Валеж %"])}">${i + 1}
+          return `<button aria-label="${esc(r.name)} ${hour(r)}: ${esc(riskText(r))}" title="${esc(riskText(r))}" aria-pressed="${i === selected}" class="pin ${i === selected ? "current" : ""}" data-id="${i}" style="left:${x}px;top:${y}px;--risk:${drivingRisk(r).color}">${i + 1}
           <span>${i === 0 || i === rows.length - 1 ? esc(r.name) + " " : ""}${val(r["°C"], "°")}</span></button>`;
         })
         .join("");

@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { drivingRisk } from "../dashboard.js";
 import { get, routePoints, condition, reading, validateForecast, roundTemperature } from "../demo.js";
-const keys = ["temperature_2m","apparent_temperature","relative_humidity_2m","precipitation_probability","wind_speed_10m","weather_code"];
+const keys = ["temperature_2m","apparent_temperature","relative_humidity_2m","precipitation_probability","wind_speed_10m","weather_code","precipitation","wind_gusts_10m","visibility","snowfall"];
 const report = (time = [0,3600,7200], timezone = "UTC") => ({timezone,hourly:{time,...Object.fromEntries(keys.map(k => [k,time.map((_,i)=>i)]))}});
 test("nearest hour and earlier tie", () => {
   const r = report();
@@ -98,4 +99,21 @@ test("forecast rounds both temperatures, preserves missing values and other metr
   assert.equal(reading(r, 0)["Вятър км/ч"], 12.7);
   r.hourly.temperature_2m[0] = null;
   assert.equal(reading(r, 0)["°C"], null);
+});
+
+test("high rain probability alone is not a driving hazard", () => {
+  const row = { weatherCode:3, rawTemperature:11, precipitation:0, windGusts:25, visibility:10000, snowfall:0, "Вятър км/ч":16.8, "Валеж %":65 };
+  assert.equal(drivingRisk(row).level,0);
+  assert.equal(drivingRisk({...row,"Валеж %":100}).level,0);
+  assert.equal(drivingRisk({...row,precipitation:3}).level,1);
+  assert.equal(drivingRisk({...row,precipitation:8}).level,2);
+  assert.equal(drivingRisk({...row,weatherCode:95}).level,3);
+  assert.equal(drivingRisk({...row,weatherCode:66}).level,3);
+  assert.equal(drivingRisk({...row,visibility:150}).level,2);
+  assert.equal(drivingRisk({...row,windGusts:95}).level,3);
+  assert.equal(drivingRisk({...row,rawTemperature:0.5,precipitation:0.1}).level,2);
+  assert.equal(drivingRisk({...row,rawTemperature:-5}).level,0);
+  assert.equal(drivingRisk({...row,visibility:null}).level,-1);
+  assert.equal(drivingRisk({...row,visibility:null,weatherCode:95}).level,3);
+  assert.ok(drivingRisk({...row,precipitation:8}).reasons.includes("Heavy precipitation"));
 });

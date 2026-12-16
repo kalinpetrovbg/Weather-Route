@@ -25,7 +25,7 @@ test.beforeEach(async({page})=>{
     const start=Math.floor(Date.now()/3600000)*3600-3600;
     const time=Array.from({length:168},(_,i)=>start+i*3600);
     const hourly={time};
-    for(const [k,v] of Object.entries({temperature_2m:state.temp,apparent_temperature:state.feels,relative_humidity_2m:70,precipitation_probability:40,wind_speed_10m:12,weather_code:61})) hourly[k]=time.map(()=>v);
+    for(const [k,v] of Object.entries({temperature_2m:state.temp,apparent_temperature:state.feels,relative_humidity_2m:70,precipitation_probability:40,wind_speed_10m:12,weather_code:61,precipitation:0.5,wind_gusts_10m:20,visibility:10000,snowfall:0})) hourly[k]=time.map(()=>v);
     if(state.empty) hourly.time=[];
     const report={timezone:"Europe/Sofia",hourly};
     await r.fulfill({json:n===1?report:Array.from({length:n},()=>report)});
