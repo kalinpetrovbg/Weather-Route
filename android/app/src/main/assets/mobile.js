@@ -72,6 +72,7 @@ window.addEventListener('weather-render', ({detail: {data, open}}) => {
     bar.append(save);
   }
   bar.append(button(t('Обнови','Refresh'),()=>open({...data,refresh:true})));
+  bar.append(button(t('Нова версия?','Check for updates'),()=>{window.location.href='/check-update?lang='+encodeURIComponent(data.lang==='bg'?'bg':'en')}));
   const link=document.createElement('a');
   link.href='/privacy.html';
   link.textContent=t('Поверителност','Privacy');

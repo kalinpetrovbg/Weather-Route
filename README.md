@@ -22,6 +22,11 @@ What will the weather be like **when you get there**? Pick a road trip, compare 
 
 ## Android
 
+[**Download Android APK / GitHub Releases**](https://github.com/kalinpetrovbg/Weather-Route/releases)
+
+The app checks for newer stable releases on open/resume (at most once every six hours after a successful check) and has a **Check for updates** button. It offers an APK download; Android requires confirmation to install. It never silently installs updates.
+
+
 The [Android project](android/) packages the bilingual planner with local favorites and Android sharing. No location permission is requested. See the [privacy policy](https://kalinpetrovbg.github.io/Weather-Route/privacy.html).
 
 To build a test APK, install JDK 21, Android SDK Platform 36 and Build Tools 35.0.0, set `ANDROID_HOME`, then run:
@@ -32,6 +37,22 @@ cd android
 ```
 
 On Windows use `gradlew.bat`. The output is `app/build/outputs/apk/debug/app-debug.apk`. For release signing, set `WR_STORE` to an external keystore with alias `upload` and provide `WR_PASS` through the environment. Without these values `:app:bundleRelease` produces an unsigned AAB. Never commit signing material.
+
+### Publish Android releases
+
+The [Android release workflow](.github/workflows/android-release.yml) runs on relevant changes to main or manually. It builds, lints and verifies the APK, then publishes it with SHA-256 checksum and release metadata. Increase both `versionName` and `versionCode` in `android/app/build.gradle` for each release.
+
+**Signing setup (once):** use an existing release keystore with alias `upload`, or create one locally:
+
+```sh
+keytool -genkeypair -keystore weather-route-release.jks -alias upload -keyalg RSA -keysize 3072 -validity 10000
+```
+
+Use the same password for key and store. Keep the keystore and a secure backup outside the repository. Add repository Actions secrets `WR_KEYSTORE_BASE64` (base64 of keystore bytes) and `WR_PASS` (password) at https://github.com/kalinpetrovbg/Weather-Route/settings/secrets/actions. PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path .\weather-route-release.jks))) | Set-Clipboard`. Never commit signing material. Run Android APK releases from Actions on main.
+
+Without signing secrets the workflow publishes a debug preview (separate package ID, temporary key). Preview installs separately and cannot be upgraded in-place to stable. Stable releases use the same private key, increasing versions, and verified signature continuity. No Google Play publication is performed.
+
+Temperatures and feels-like values are whole Celsius degrees, rounded to the nearest integer with half-degree ties away from zero (e.g. 2.5 → 3, -2.5 → -3). Missing values remain unknown.
 
 ## Run locally
 

@@ -1,0 +1,151 @@
+name: Android APK releases
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'index.html'
+      - 'demo.js'
+      - 'dashboard.js'
+      - 'style.css'
+      - 'privacy.html'
+      - '.github/workflows/android-release.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      publish: ${{ steps.plan.outputs.publish }}
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      preview: ${{ steps.plan.outputs.preview }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Determine release version
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WR_KEYSTORE_BASE64: ${{ secrets.WR_KEYSTORE_BASE64 }}
+          WR_PASS: ${{ secrets.WR_PASS }}
+        run: |
+          set -euo pipefail
+          version=$(sed -nE "s/^[[:space:]]*versionName '([0-9]+\.[0-9]+\.[0-9]+)'[[:space:]]*$/\1/p" android/app/build.gradle)
+          code=$(sed -nE 's/^[[:space:]]*versionCode ([0-9]+)[[:space:]]*$/\1/p' android/app/build.gradle)
+          [[ "$version" =~ ^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$ && "$code" =~ ^[1-9][0-9]*$ ]]
+          if [[ -n "$WR_KEYSTORE_BASE64" && -n "$WR_PASS" ]]; then
+            preview=false
+            tag="android-v$version"
+          elif [[ -z "$WR_KEYSTORE_BASE64" && -z "$WR_PASS" ]]; then
+            preview=true
+            tag="android-preview-v$version"
+            echo "::warning::Signing secrets missing. Building debug preview."
+          else
+            echo "::error::Configure both signing secrets or neither."
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "preview=$preview" >> "$GITHUB_OUTPUT"
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "$tag" <<< "$tags"; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-java@v4
+        if: steps.plan.outputs.publish == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.plan.outputs.publish == 'true'
+      - name: Install Android SDK
+        if: steps.plan.outputs.publish == 'true'
+        run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
+      - name: Test release version comparison
+        if: steps.plan.outputs.publish == 'true'
+        run: |
+          javac -d "$RUNNER_TEMP/version-tests" android/app/src/main/java/io/github/kalinpetrovbg/weatherroute/ReleaseVersion.java android/tests/ReleaseVersionTest.java
+          java -cp "$RUNNER_TEMP/version-tests" io.github.kalinpetrovbg.weatherroute.ReleaseVersionTest
+      - name: Build and verify APK
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          PREVIEW: ${{ steps.plan.outputs.preview }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          CODE: ${{ steps.plan.outputs.code }}
+          WR_KEYSTORE_BASE64: ${{ secrets.WR_KEYSTORE_BASE64 }}
+          WR_PASS: ${{ secrets.WR_PASS }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          if [[ "$PREVIEW" == true ]]; then
+            (cd android && ./gradlew --no-daemon :app:assembleDebug :app:lintDebug)
+            apk="weather-route-preview-v$VERSION.apk"
+            cp android/app/build/outputs/apk/debug/app-debug.apk "release/$apk"
+          else
+            export WR_STORE="$RUNNER_TEMP/weather-route-release.jks"
+            umask 077
+            trap 'rm -f "$WR_STORE"' EXIT
+            printf '%s' "$WR_KEYSTORE_BASE64" | base64 --decode > "$WR_STORE"
+            unset WR_KEYSTORE_BASE64
+            (cd android && ./gradlew --no-daemon :app:assembleRelease :app:lintRelease)
+            apk="weather-route-v$VERSION.apk"
+            cp android/app/build/outputs/apk/release/app-release.apk "release/$apk"
+          fi
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          cert=$("$tools/apksigner" verify --verbose --print-certs "release/$apk")
+          printf '%s\n' "$cert"
+          fingerprint=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$cert")
+          [[ "$fingerprint" =~ ^[a-fA-F0-9]{64}$ ]]
+          badging=$("$tools/aapt" dump badging "release/$apk")
+          package=io.github.kalinpetrovbg.weatherroute
+          if [[ "$PREVIEW" == true ]]; then package="$package.debug"; fi
+          grep -F "package: name='$package' versionCode='$CODE' versionName='$VERSION'" <<< "$badging"
+          jq -n --arg version "$VERSION" --argjson versionCode "$CODE" --arg package "$package" --arg signer "$fingerprint" --argjson preview "$PREVIEW" '{version:$version,versionCode:$versionCode,applicationId:$package,signerSha256:$signer,preview:$preview}' > release/release-info.json
+          (cd release && sha256sum "$apk" > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.publish == 'true'
+        with:
+          name: android-release
+          path: release/
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-release
+          path: release
+      - name: Publish APK and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.version }}
+          PREVIEW: ${{ needs.build.outputs.preview }}
+        run: |
+          set -euo pipefail
+          (cd release && sha256sum -c SHA256SUMS.txt)
+          if [[ "$PREVIEW" == true ]]; then
+            gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Weather Route Android $VERSION (preview)" --notes "Android 8+. Separate debug preview signed with a temporary CI debug key. Stable APK updates require a persistent developer signing key."
+          else
+            gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' > "$RUNNER_TEMP/tags"
+            while IFS= read -r old; do
+              [[ "$old" == android-v* ]] || continue
+              gh release download "$old" --repo "$GITHUB_REPOSITORY" --pattern release-info.json --output "$RUNNER_TEMP/previous.json" --clobber
+              python -c 'import json,sys; old,new=[json.load(open(p)) for p in sys.argv[1:]]; assert old["signerSha256"]==new["signerSha256"],"Signing key differs"; assert old["applicationId"]==new["applicationId"],"Package changed"; assert old["versionCode"]<new["versionCode"],"Increase versionCode"; assert tuple(map(int,old["version"].split(".")))<tuple(map(int,new["version"].split("."))),"Increase versionName"' "$RUNNER_TEMP/previous.json" release/release-info.json
+            done < "$RUNNER_TEMP/tags"
+            gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Weather Route Android $VERSION" --notes "Signed APK for Android 8+. Download the APK and confirm installation in Android. Existing compatible stable installations retain their data."
+          fi
