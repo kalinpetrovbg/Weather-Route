@@ -6,7 +6,7 @@ const places = {
 };
 let state;
 test.beforeEach(async({page})=>{
-  state={rate:false,empty:false,noRoute:false,requests:0};
+  state={rate:false,empty:false,noRoute:false,requests:0,temp:10,feels:8};
   await page.route("https://geocoding-api.open-meteo.com/**",async r=>{
     const name=new URL(r.request().url()).searchParams.get("name");
     const burgas={...places.Burgas,name:"Бургас",admin1:"Бургас",country:"България"};
@@ -25,7 +25,7 @@ test.beforeEach(async({page})=>{
     const start=Math.floor(Date.now()/3600000)*3600-3600;
     const time=Array.from({length:168},(_,i)=>start+i*3600);
     const hourly={time};
-    for(const [k,v] of Object.entries({temperature_2m:10,apparent_temperature:8,relative_humidity_2m:70,precipitation_probability:40,wind_speed_10m:12,weather_code:61})) hourly[k]=time.map(()=>v);
+    for(const [k,v] of Object.entries({temperature_2m:state.temp,apparent_temperature:state.feels,relative_humidity_2m:70,precipitation_probability:40,wind_speed_10m:12,weather_code:61})) hourly[k]=time.map(()=>v);
     if(state.empty) hourly.time=[];
     const report={timezone:"Europe/Sofia",hourly};
     await r.fulfill({json:n===1?report:Array.from({length:n},()=>report)});
@@ -127,4 +127,17 @@ test("English is default; Bulgarian remains available",async({page})=>{
   await expect(page.locator("html")).toHaveAttribute("lang","bg");
   await expect(page.getByRole("button",{name:"Покажи маршрута"})).toBeVisible();
   await expect(page.locator('input[name="destination"]')).toHaveValue("Бургас");
+});
+
+test("route and city temperature displays use whole degrees, including negatives",async({page})=>{
+  state.temp=-2.5;state.feels=0.4;
+  await open(page);
+  await expect(page.locator("#details .sky strong")).toHaveText("-3°");
+  await expect(page.locator("#details .sky")).toContainText("0°C");
+  await expect(page.locator("#track")).toContainText("-3°");
+  await expect(page.locator("#scene .pin").first()).toContainText("-3°");
+  await page.getByRole("button",{name:"City",exact:true}).click();
+  await expect(page.locator("#details .sky strong")).toHaveText("-3°");
+  await expect(page.locator("#map svg")).toContainText("-3°");
+  await expect(page.locator("#track")).not.toContainText("-2.5°");
 });

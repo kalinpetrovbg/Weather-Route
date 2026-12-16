@@ -177,6 +177,14 @@ export function validateForecast(report) {
   try { clock(h.time[0], report.timezone); } catch { throw Error("data"); }
   if (typeof report.timezone !== "string" || !report.timezone) throw Error("data");
 }
+// Match Python: nearest integer, half-degree ties away from zero.
+export function roundTemperature(value) {
+  if (value == null) return null;
+  const magnitude = Math.abs(value);
+  const whole = Math.floor(magnitude);
+  const rounded = whole + Number(magnitude - whole >= 0.5);
+  return value < 0 && rounded !== 0 ? -rounded : rounded;
+}
 export function reading(report, stamp) {
   const h = report?.hourly;
   if (!h?.time?.length || !Number.isFinite(stamp)) throw Error("data");
@@ -194,8 +202,8 @@ export function reading(report, stamp) {
   return {
     Час: clock(stamp, report.timezone),
     Време: condition(code),
-    "°C": temp,
-    "Усеща се °C": feels,
+    "°C": roundTemperature(temp),
+    "Усеща се °C": roundTemperature(feels),
     "Влажност %": rh,
     "Валеж %": rain,
     "Вятър км/ч": wind,

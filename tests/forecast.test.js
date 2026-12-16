@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { get, routePoints, condition, reading, validateForecast } from "../demo.js";
+import { get, routePoints, condition, reading, validateForecast, roundTemperature } from "../demo.js";
 const keys = ["temperature_2m","apparent_temperature","relative_humidity_2m","precipitation_probability","wind_speed_10m","weather_code"];
 const report = (time = [0,3600,7200], timezone = "UTC") => ({timezone,hourly:{time,...Object.fromEntries(keys.map(k => [k,time.map((_,i)=>i)]))}});
 test("nearest hour and earlier tie", () => {
@@ -78,4 +78,24 @@ test("network failure bounded, invalid JSON rejected",async()=>{
   await assert.rejects(get("https://test.invalid/network",{},60,async()=>{calls++;throw Error("offline");}),/unavailable/);
   assert.equal(calls,2);
   await assert.rejects(get("https://test.invalid/json",{},60,async()=>({ok:true,json:async()=>{throw Error("invalid");}})),/data/);
+});
+
+test("whole degrees: half away from zero, no negative zero", () => {
+  for (const [value, expected] of [[0,0],[0.1,0],[0.4,0],[0.49,0],[0.5,1],[0.7,1],[1.49,1],[1.5,2],[2.5,3],[10.4,10],[10.5,11],[-0.1,0],[-0.4,0],[-0.49,0],[-0.5,-1],[-0.7,-1],[-1.49,-1],[-1.5,-2],[-2.5,-3],[-10.4,-10],[-10.5,-11],[0.49999999999999994,0],[-0.49999999999999994,0]]) {
+    assert.equal(roundTemperature(value), expected, String(value));
+    assert.ok(Number.isInteger(roundTemperature(value)));
+    assert.ok(!Object.is(roundTemperature(value), -0));
+  }
+  assert.equal(roundTemperature(null), null);
+});
+test("forecast rounds both temperatures, preserves missing values and other metrics", () => {
+  const r = report();
+  r.hourly.temperature_2m[0] = -2.5;
+  r.hourly.apparent_temperature[0] = 0.49;
+  r.hourly.wind_speed_10m[0] = 12.7;
+  assert.equal(reading(r, 0)["°C"], -3);
+  assert.equal(reading(r, 0)["Усеща се °C"], 0);
+  assert.equal(reading(r, 0)["Вятър км/ч"], 12.7);
+  r.hourly.temperature_2m[0] = null;
+  assert.equal(reading(r, 0)["°C"], null);
 });

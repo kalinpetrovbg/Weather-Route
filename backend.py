@@ -2,7 +2,7 @@
 from bisect import bisect_left
 from datetime import datetime
 from itertools import accumulate
-from math import ceil, isfinite
+from math import ceil, floor, isfinite
 from zoneinfo import ZoneInfo
 
 import requests
@@ -133,6 +133,16 @@ def condition(code):
     return "—"
 
 
+def round_temperature(value):
+    """Round to nearest whole Celsius degree, ties away from zero."""
+    if value is None:
+        return None
+    magnitude = abs(value)
+    whole = floor(magnitude)
+    rounded = whole + int(magnitude - whole >= 0.5)
+    return -rounded if value < 0 else rounded
+
+
 def reading(item, stamp):
     hourly = item["hourly"]
     times = hourly["time"]
@@ -147,5 +157,5 @@ def reading(item, stamp):
     temp, feels, humidity, rain, wind, code = values
     zone = ZoneInfo(item["timezone"])
     return {"Час": datetime.fromtimestamp(stamp, zone).strftime("%d.%m %H:%M %Z"),
-            "Време": condition(code), "°C": temp, "Усеща се °C": feels,
+            "Време": condition(code), "°C": round_temperature(temp), "Усеща се °C": round_temperature(feels),
             "Валеж %": rain, "Вятър км/ч": wind, "Влажност %": humidity}
