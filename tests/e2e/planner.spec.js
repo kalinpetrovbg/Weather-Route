@@ -97,9 +97,26 @@ test("desktop city weather card is compact beside hourly forecast",async({page})
   await expect(track).toHaveCSS("display","flex");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
 });
+test("route is the primary screen and city forecast is a secondary settings action",async({page})=>{
+  await open(page);
+  await expect(page.locator("header nav")).toHaveCount(0);
+  await expect(page.locator("#map")).toBeVisible();
+  const city=page.getByRole("button",{name:"City forecast",exact:true});
+  await expect(city).toBeHidden();
+  await page.getByRole("button",{name:"Settings",exact:true}).click();
+  await expect(city).toBeVisible();
+  await city.click();
+  await expect(page.locator("#map")).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Back to route",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Back to route",exact:true}).click();
+  await expect(page.locator("h1")).toHaveText("SofiaBurgas");
+  await expect(page.locator("#map")).toBeVisible();
+  await expect(page.locator("header nav")).toHaveCount(0);
+});
 test("city mode, no chart and bounded hourly selection",async({page})=>{
   await open(page);
-  await page.getByRole("button",{name:"City",exact:true}).click();
+  await page.getByRole("button",{name:"Settings",exact:true}).click();
+  await page.getByRole("button",{name:"City forecast",exact:true}).click();
   await expect(page.locator("h1")).toHaveText("Sofia");
   await page.locator("#days").selectOption("1");
   await expect(page.locator("#track .stop")).toHaveCount(24);
@@ -185,7 +202,8 @@ test("route and city temperature displays use whole degrees, including negatives
   await expect(page.locator("#details")).toContainText("Feels like 0°C");
   await expect(page.locator("#track")).toContainText("-3°");
   await expect(page.locator("#scene .pin").first()).toContainText("-3°");
-  await page.getByRole("button",{name:"City",exact:true}).click();
+  await page.getByRole("button",{name:"Settings",exact:true}).click();
+  await page.getByRole("button",{name:"City forecast",exact:true}).click();
   await expect(page.locator("#details .sky strong")).toHaveText("-3°");
   await expect(page.locator("#map")).toHaveCount(0);
   await expect(page.locator("#track .stop").first()).toContainText("-3°");
@@ -269,7 +287,8 @@ test("capture current README screenshots",async({page},testInfo)=>{
   await expect(page.locator("#details .sky strong")).toBeVisible();
   await expect(page.locator("#scene .pin").first()).toBeVisible();
   await page.screenshot({path:"docs/dashboard.png",fullPage:true,animations:"disabled"});
-  await page.getByRole("button",{name:"City",exact:true}).click();
+  await page.getByRole("button",{name:"Settings",exact:true}).click();
+  await page.getByRole("button",{name:"City forecast",exact:true}).click();
   await expect(page.locator("#map")).toHaveCount(0);
   await expect(page.locator("#track .stop").first()).toBeVisible();
   await page.screenshot({path:"docs/city.png",fullPage:true,animations:"disabled"});
@@ -357,7 +376,8 @@ test("settings gear sits beside Share and location is inside the disclosure",asy
     await gear.press("Escape");
     await expect(page.locator("#settings-panel")).toBeHidden();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1)).toBeTruthy();
-    await page.getByRole("button",{name:"City",exact:true}).click();
+    await page.getByRole("button",{name:"Settings",exact:true}).click();
+  await page.getByRole("button",{name:"City forecast",exact:true}).click();
     await expect(gear).toBeVisible();
   }
 });

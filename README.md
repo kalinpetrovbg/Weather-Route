@@ -5,7 +5,7 @@
 
 English is the interface language on web and Android. City suggestions still support Latin and Cyrillic queries.
 
-The default route is Rome → Munich, an Alpine journey that can demonstrate the weather risk markers using live forecasts.
+The default route is Rome → Munich, an Alpine journey that can demonstrate the weather risk markers using live forecasts. The route planner is the primary screen; city forecasts are available through Settings → City forecast, with a direct Back to route action.
 
 What will the weather be like **when you get there**? Pick a road trip, compare available routes, and see the forecast at your estimated arrival time along the way.
 
@@ -16,7 +16,7 @@ Screenshots are captured from the actual application by Playwright, using reprod
 ## Try a trip
 
 1. Open [Sofia → Plovdiv → Stara Zagora → Burgas](https://kalinpetrovbg.github.io/Weather-Route/?lang=en&origin=Sofia&via1=Plovdiv&via2=Stara%20Zagora&destination=Burgas). Type at least three characters in any location field to see city suggestions; select with touch, mouse or arrow keys and Enter. Use the dropdown beside a city to disambiguate a location.
-2. Optionally open **Settings** (gear beside Share) and select **Use my location** to fill the starting city (or the City tab's search field). Allow device location access, then confirm the route or forecast. No background tracking.
+2. Optionally open **Settings** (gear beside Share) and select **Use my location** to fill the starting city (or the city forecast search field). Allow device location access, then confirm the route or forecast. No background tracking.
 3. Select a departure in the next five days. Times are local to the departure city.
 4. Compare distance, driving time and peak precipitation probability when the routing service returns alternatives. Select a marker or forecast card for local conditions.
 5. Check the impact of leaving one or two hours later. **Share** copies a link to the current plan. A past departure falls back to now. Weather and routing data refresh when the link opens.

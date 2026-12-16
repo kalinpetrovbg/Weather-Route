@@ -105,9 +105,8 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     <path d="M4 31 16 7Q20 0 24 7L36 31Q38 36 32 34L20 28 8 34Q2 36 4 31" fill="#52ebd4"/>
     <path d="M20 12 20 28 32 34Z" fill="#128d9d"/><path d="M20 12 20 28 8 34Z" fill="#126574"/></svg>
     Weather<span>Route</span></div>
-    <nav><button type="button" class="${d.city ? "" : "on"}">${icon("route")}${t("Маршрут", "Route")}</button>
-    <button type="button" class="${d.city ? "on" : ""}">${icon("city")}${t("Град", "City")}</button></nav>
-    <div class="date" hidden>${new Intl.DateTimeFormat("en", { day: "numeric", month: "long", year: "numeric", timeZone: d.zone || "UTC" }).format(new Date())}</div><div class="actions"><div class="settings-wrap"><button type="button" id="settings-toggle" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="settings-panel">${icon("settings")}</button><div id="settings-panel" hidden><button type="button" id="locate">${icon("from")}Use my location</button></div></div><button id="share">${t("Сподели", "Share")}</button></div></header>
+    ${d.city ? `<nav class="route-return"><button type="button" id="back-to-route">${icon("back")}Back to route</button></nav>` : ""}
+    <div class="date" hidden>${new Intl.DateTimeFormat("en", { day: "numeric", month: "long", year: "numeric", timeZone: d.zone || "UTC" }).format(new Date())}</div><div class="actions"><div class="settings-wrap"><button type="button" id="settings-toggle" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="settings-panel">${icon("settings")}</button><div id="settings-panel" hidden><button type="button" id="locate">${icon("from")}Use my location</button>${d.city ? "" : `<button type="button" id="city-forecast">${icon("city")}City forecast</button>`}</div></div><button id="share">${t("Сподели", "Share")}</button></div></header>
     <form class="${d.city ? "city" : ""}">${field("origin", d.city ? t("Град", "City") : t("От", "From"), "from")}
     ${
       d.city
@@ -388,9 +387,11 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     e.preventDefault();
     send();
   };
-  root
-    .querySelectorAll("nav button")
-    .forEach((b, i) => (b.onclick = () => send(!!i)));
+  if (d.city) $("#back-to-route").onclick = () => send(false);
+  else $("#city-forecast").onclick = () => {
+    setSettings(false);
+    send(true);
+  };
   if (!d.city) $("#swap").onclick = () => send(false, true);
   root
     .querySelectorAll(".picker select")
