@@ -284,3 +284,24 @@ test("location works in City mode and handles reverse geocoder failure",async({p
   await expect(page.locator("h1")).toHaveText("Plovdiv");
   await expect(page.locator("#map")).toHaveCount(0);
 });
+
+
+test("location icon sits beside Share in header without an empty status row",async({page})=>{
+  for (const width of [320,360,390,1280]) {
+    await page.setViewportSize({width,height:844});
+    await open(page);
+    const locate=page.getByRole("button",{name:"Use my location",exact:true});
+    const share=page.getByRole("button",{name:"Share",exact:true});
+    await expect(page.locator("header .actions #locate")).toBeVisible();
+    await expect(locate).toHaveText("");
+    await expect(page.locator("#location-status")).toBeHidden();
+    const l=await locate.boundingBox(), sh=await share.boundingBox();
+    expect(l.x+l.width).toBeLessThanOrEqual(sh.x);
+    expect(Math.abs((l.y+l.height/2)-(sh.y+sh.height/2))).toBeLessThan(2);
+    expect(l.width).toBeGreaterThanOrEqual(44);
+    expect(l.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1)).toBeTruthy();
+    await page.getByRole("button",{name:"City",exact:true}).click();
+    await expect(page.locator("header .actions #locate")).toBeVisible();
+  }
+});

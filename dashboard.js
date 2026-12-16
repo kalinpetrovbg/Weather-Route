@@ -75,7 +75,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     Weather<span>Route</span></div>
     <nav><button type="button" class="${d.city ? "" : "on"}">${icon("route")}${t("Маршрут", "Route")}</button>
     <button type="button" class="${d.city ? "on" : ""}">${icon("city")}${t("Град", "City")}</button></nav>
-    <div class="date" hidden>${new Intl.DateTimeFormat("en", { day: "numeric", month: "long", year: "numeric", timeZone: d.zone || "UTC" }).format(new Date())}</div><div class="actions"><button id="share">${t("Сподели", "Share")}</button></div></header>
+    <div class="date" hidden>${new Intl.DateTimeFormat("en", { day: "numeric", month: "long", year: "numeric", timeZone: d.zone || "UTC" }).format(new Date())}</div><div class="actions"><button type="button" id="locate" aria-label="Use my location" title="Use my location">${icon("from")}</button><button id="share">${t("Сподели", "Share")}</button></div></header>
     <form class="${d.city ? "city" : ""}">${field("origin", d.city ? t("Град", "City") : t("От", "From"), "from")}
     ${
       d.city
@@ -88,7 +88,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     }
     <button class="primary">${d.city ? t("Прогноза", "Forecast") : t("Покажи маршрута", "Show route")}</button>
     ${d.city ? "" : `<details class="via" ${d.via1 || d.via2 ? "open" : ""}><summary>${t("Междинни спирки", "Waypoints")}</summary><div>${field("via1", t("Спирка 1", "Stop 1"), "pin")}${field("via2", t("Спирка 2", "Stop 2"), "pin")}</div></details>`}</form>
-    <div class="location-action"><button type="button" id="locate">${icon("from")} Use my location</button><small id="location-status" role="status" aria-live="polite"></small></div>
+    <small id="location-status" role="status" aria-live="polite"></small>
     <div id="options"></div>
     <div id="result"></div>
     <footer>${t("Прогноза от", "Forecast by")} <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> · GeoNames　 /　 ${t("Маршрут от", "Route by")} <a href="https://project-osrm.org/" target="_blank">OSRM</a></footer>`;
@@ -215,6 +215,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       return;
     }
     locate.disabled = true;
+    locate.setAttribute("aria-busy", "true");
     locationStatus.textContent = "Finding your city…";
     try {
       const position = await new Promise((resolve, reject) =>
@@ -262,9 +263,9 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       locationStatus.textContent = d.city ? "City selected. Tap Forecast." : "Starting city selected. Tap Show route.";
     } catch (error) {
       if (locate.isConnected) locationStatus.textContent = error?.code===1
-        ? "Location permission denied. Enter a city manually."
+        ? "Location permission denied. Allow location in app or browser settings, or enter a city manually."
         : "Unable to find your city. Enter it manually or try again.";
-    } finally { if (locate.isConnected) locate.disabled = false; }
+    } finally { if (locate.isConnected) { locate.disabled = false; locate.removeAttribute("aria-busy"); } }
   };
   function paramsFor(city, swap) {
     const params = {
