@@ -41,6 +41,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       .replaceAll("<", "&lt;")
       .replaceAll('"', "&quot;");
   const icons = {
+    settings: "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7 M9.5 2h5l.6 3 2 .9 2.6-1.6 2 3.5-2.2 2 .2 2.4 2.3 2-2.5 4.3-2.8-.9-1.9 1.1-.7 3.3h-4.9l-.7-3.3-1.9-1.1-2.8.9-2.5-4.3 2.3-2 .2-2.4-2.2-2 2-3.5 2.6 1.6 2-.9Z",
     route:
       "M5 19h11a4 4 0 0 0 0-8H8a3 3 0 0 1 0-6h10 M15 2l3 3-3 3 M3 19a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
     city: "M2 21h20M4 21V8h7v13m0-16V3h8v18M7 12h1m-1 4h1m6-9h2m-2 4h2m-2 4h2",
@@ -106,7 +107,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     Weather<span>Route</span></div>
     <nav><button type="button" class="${d.city ? "" : "on"}">${icon("route")}${t("Маршрут", "Route")}</button>
     <button type="button" class="${d.city ? "on" : ""}">${icon("city")}${t("Град", "City")}</button></nav>
-    <div class="date" hidden>${new Intl.DateTimeFormat("en", { day: "numeric", month: "long", year: "numeric", timeZone: d.zone || "UTC" }).format(new Date())}</div><div class="actions"><button type="button" id="locate" aria-label="Use my location" title="Use my location">${icon("from")}</button><button id="share">${t("Сподели", "Share")}</button></div></header>
+    <div class="date" hidden>${new Intl.DateTimeFormat("en", { day: "numeric", month: "long", year: "numeric", timeZone: d.zone || "UTC" }).format(new Date())}</div><div class="actions"><div class="settings-wrap"><button type="button" id="settings-toggle" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="settings-panel">${icon("settings")}</button><div id="settings-panel" hidden><button type="button" id="locate">${icon("from")}Use my location</button></div></div><button id="share">${t("Сподели", "Share")}</button></div></header>
     <form class="${d.city ? "city" : ""}">${field("origin", d.city ? t("Град", "City") : t("От", "From"), "from")}
     ${
       d.city
@@ -117,7 +118,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       <select aria-label="${t("Тръгване", "Departure")}" name="depart"><option value="0">${t("Сега", "Now")}</option>
       ${(d.times || []).map(([v, s]) => `<option value="${v}" ${v === d.depart ? "selected" : ""}>${s}</option>`).join("")}</select></span>${icon("down")}</label>`
     }
-    <button class="primary">${d.city ? t("Прогноза", "Forecast") : t("Покажи маршрута", "Show route")}</button>
+    <div class="route-actions"><button class="primary">${d.city ? t("Прогноза", "Forecast") : t("Покажи маршрута", "Show route")}</button></div>
     ${d.city ? "" : `<details class="via" ${d.via1 || d.via2 ? "open" : ""}><summary>${t("Междинни спирки", "Waypoints")}</summary><div>${field("via1", t("Спирка 1", "Stop 1"), "pin")}${field("via2", t("Спирка 2", "Stop 2"), "pin")}</div></details>`}</form>
     <small id="location-status" role="status" aria-live="polite"></small>
     <div id="options"></div>
@@ -127,6 +128,21 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     .querySelectorAll("input")
     .forEach((input) => (input.onfocus = () => input.select()));
   const form = $("form");
+  const settingsToggle = $("#settings-toggle"), settingsPanel = $("#settings-panel");
+  function setSettings(open) {
+    settingsPanel.hidden = !open;
+    settingsToggle.setAttribute("aria-expanded", String(open));
+  }
+  settingsToggle.onclick = () => setSettings(settingsPanel.hidden);
+  root.onclick = (event) => {
+    if (!event.target.closest(".settings-wrap")) setSettings(false);
+  };
+  root.onkeydown = (event) => {
+    if (event.key === "Escape" && !settingsPanel.hidden) {
+      setSettings(false);
+      settingsToggle.focus();
+    }
+  };
   // Suggestions are progressive enhancement: manual city entry remains available.
   for (const input of root.querySelectorAll("input[role=combobox]")) {
     const key = input.name, menu = $("#suggest-" + key);

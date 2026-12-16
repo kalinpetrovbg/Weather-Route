@@ -840,10 +840,25 @@ summary {
 .city-layout #details .sky {max-width: 560px; width:100%; align-self:center;}
 .city-layout #details .stats {width:100%;}
 
-/* Compact location action beside Share; no extra row when idle. */
-.actions #locate {width:44px;height:44px;min-width:44px;padding:0;color:var(--mint);background:#101a29;}
-.actions #locate .icon {width:22px;height:22px;}
+/* Compact settings disclosure and adjacent save control. */
+.settings-wrap {position:relative;}
+.actions #settings-toggle {width:44px;height:44px;min-width:44px;padding:0;color:var(--mint);background:#101a29;}
+.actions #settings-toggle .icon {width:22px;height:22px;}
 .actions #share {min-height:44px;}
+#settings-panel[hidden] {display:none;}
+#settings-panel {position:absolute;top:calc(100% + 8px);right:0;z-index:40;width:190px;max-width:calc(100vw - 32px);padding:6px;border:1px solid #38557c;background:#101a29;border-radius:12px;box-shadow:0 10px 24px #0009;}
+#settings-panel button {width:100%;min-height:44px;justify-content:flex-start;border:0;padding:9px 10px;text-align:left;}
+.route-actions {display:flex;align-items:center;gap:6px;min-width:0;}
+.route-actions #save-trip {width:50px;height:50px;flex:0 0 50px;padding:0;border:1px solid var(--line);color:var(--soft);background:#101a29;}
+.route-actions #save-trip[aria-pressed="true"] {color:var(--mint);border-color:var(--mint);background:#1a333d;}
+.route-actions #save-trip .icon {width:23px;height:23px;}
+@media (max-width:740px) {
+  .route-actions #save-trip {width:44px;height:44px;flex-basis:44px;}
+}
+@media (max-width:380px) {
+  .route-actions {flex:0 0 100%;}
+  .route-actions .primary {flex:1;min-width:0;width:auto;}
+}
 #location-status {display:block;color:var(--soft);overflow-wrap:anywhere;margin:8px 0 0;}
 #location-status:empty {display:none;}
 @media (max-width:740px) {

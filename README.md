@@ -1,9 +1,11 @@
 # Weather Route
 
 [![Tests](https://github.com/kalinpetrovbg/Weather-Route/actions/workflows/tests.yml/badge.svg)](https://github.com/kalinpetrovbg/Weather-Route/actions/workflows/tests.yml)
-[**Open the live demo**](https://kalinpetrovbg.github.io/Weather-Route/) · [English demo](https://kalinpetrovbg.github.io/Weather-Route/?lang=en&origin=Sofia&destination=Burgas)
+[**Open the live demo**](https://kalinpetrovbg.github.io/Weather-Route/) · [Rome → Munich demo](https://kalinpetrovbg.github.io/Weather-Route/?lang=en&origin=Rome&destination=Munich)
 
 English is the interface language on web and Android. City suggestions still support Latin and Cyrillic queries.
+
+The default route is Rome → Munich, an Alpine journey that can demonstrate the weather risk markers using live forecasts.
 
 What will the weather be like **when you get there**? Pick a road trip, compare available routes, and see the forecast at your estimated arrival time along the way.
 
@@ -14,23 +16,23 @@ Screenshots are captured from the actual application by Playwright, using reprod
 ## Try a trip
 
 1. Open [Sofia → Plovdiv → Stara Zagora → Burgas](https://kalinpetrovbg.github.io/Weather-Route/?lang=en&origin=Sofia&via1=Plovdiv&via2=Stara%20Zagora&destination=Burgas). Type at least three characters in any location field to see city suggestions; select with touch, mouse or arrow keys and Enter. Use the dropdown beside a city to disambiguate a location.
-2. Optionally select **Use my location** to fill the starting city (or the City tab's search field). Allow device location access, then confirm the route or forecast. No background tracking.
+2. Optionally open **Settings** (gear beside Share) and select **Use my location** to fill the starting city (or the City tab's search field). Allow device location access, then confirm the route or forecast. No background tracking.
 3. Select a departure in the next five days. Times are local to the departure city.
 4. Compare distance, driving time and peak precipitation probability when the routing service returns alternatives. Select a marker or forecast card for local conditions.
 5. Check the impact of leaving one or two hours later. **Share** copies a link to the current plan. A past departure falls back to now. Weather and routing data refresh when the link opens.
 
 | City forecast | Android interface (browser capture of bundled WebView assets) |
 | --- | --- |
-| ![City weather card and hourly forecast](docs/city.png) | <img src="docs/mobile.png" width="285" alt="Weather Route Android interface with Favorites, Save, Refresh and Updates"> |
+| ![City weather card and hourly forecast](docs/city.png) | <img src="docs/mobile.png" width="285" alt="Weather Route Android interface with Settings and an adjacent save checkmark"> |
 
 ## Android
 
 [**Download Android APK / GitHub Releases**](https://github.com/kalinpetrovbg/Weather-Route/releases)
 
-The app checks for newer stable releases on open/resume (at most once every six hours after a successful check) and has an **Updates** button (Check for updates). It offers an APK download; Android requires confirmation to install. It never silently installs updates.
+The app checks for newer stable releases on open/resume (at most once every six hours after a successful check) and has an **Updates** action (Check for updates) inside Settings. It offers an APK download; Android requires confirmation to install. It never silently installs updates.
 
 
-The [Android project](android/) packages the English-language planner with local favorites and Android sharing. Use **Save** to store the selected route (including stops and alternative) or city locally. **Favorites** reopens it with the current departure time and fresh forecast; it does not store a weather snapshot. Location permission is optional and requested only when **Use my location** is tapped. See the [privacy policy](https://kalinpetrovbg.github.io/Weather-Route/privacy.html).
+The [Android project](android/) packages the English-language planner with local favorites and Android sharing. Use the checkmark beside **Show route** (or **Forecast**) to save the selected route (including stops and alternative) or city locally. **Settings → Favorites** reopens it with the current departure time and fresh forecast; it does not store a weather snapshot. Location permission is optional and requested only when **Use my location** is tapped. See the [privacy policy](https://kalinpetrovbg.github.io/Weather-Route/privacy.html).
 
 To build a test APK, install JDK 21, Android SDK Platform 36 and Build Tools 35.0.0, set `ANDROID_HOME`, then run:
 

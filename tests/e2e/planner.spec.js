@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 const places = {
+  Rome: {name:"Rome",latitude:41.9,longitude:12.5,timezone:"Europe/Rome"},
+  Munich: {name:"Munich",latitude:48.14,longitude:11.58,timezone:"Europe/Berlin"},
   Sofia: {name:"Sofia",latitude:42.7,longitude:23.3,timezone:"Europe/Sofia"},
   Burgas: {name:"Burgas",latitude:42.5,longitude:27.5,timezone:"Europe/Sofia"},
   Plovdiv: {name:"Plovdiv",latitude:42.1,longitude:24.7,timezone:"Europe/Sofia"}
@@ -33,6 +35,12 @@ test.beforeEach(async({page})=>{
   await page.route("https://tile.openstreetmap.org/**",r=>r.fulfill({status:200,contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=","base64")}));
 });
 const open = page=>page.goto("/?lang=en&origin=Sofia&destination=Burgas");
+test("default route is Rome to Munich",async({page})=>{
+  await page.goto("/");
+  await expect(page.locator("h1")).toHaveText("RomeMunich");
+  await expect(page.locator('input[name="origin"]')).toHaveValue("Rome");
+  await expect(page.locator('input[name="destination"]')).toHaveValue("Munich");
+});
 test("route, map, forecast selection, alternatives and departure comparison",async({page})=>{
   await open(page);
   await expect(page.locator("h1")).toHaveText("SofiaBurgas");
@@ -168,48 +176,51 @@ async function enableAndroidControls(page) {
   });
 }
 
-test("Android favorites: stable toolbar, persistent saved state, reopen and remove",async({page})=>{
+test("Android settings and adjacent save: persistent saved state, reopen and remove",async({page})=>{
   await enableAndroidControls(page);
   await page.goto(androidOrigin+"/index.html?lang=en&origin=Sofia&destination=Burgas");
-  const bar=page.locator("#trips");
-  const save=bar.getByRole("button",{name:"Save",exact:true});
-  const updates=bar.getByRole("button",{name:"Check for updates"});
+  const save=page.locator("#save-trip"), settings=page.getByRole("button",{name:"Settings",exact:true});
+  const panel=page.locator("#settings-panel");
   await expect(save).toHaveAttribute("aria-pressed","false");
-  const before=await bar.boundingBox();
-  const updatesBefore=await updates.boundingBox();
+  await expect(panel).toBeHidden();
+  const before=await save.boundingBox();
   await save.click();
-  const stored=bar.getByRole("button",{name:"Saved ✓",exact:true});
-  await expect(stored).toHaveAttribute("aria-pressed","true");
-  expect(await bar.boundingBox()).toEqual(before);
-  expect(await updates.boundingBox()).toEqual(updatesBefore);
-  await stored.click();
+  await expect(save).toHaveAttribute("aria-label","Saved");
+  await expect(save).toHaveAttribute("aria-pressed","true");
+  expect(await save.boundingBox()).toEqual(before);
+  await save.click();
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("weather-route.trips.v1")).length)).toBe(1);
   await page.reload();
-  await expect(stored).toHaveAttribute("aria-pressed","true");
-  await bar.getByRole("button",{name:"Favorites"}).click();
+  await expect(save).toHaveAttribute("aria-pressed","true");
+  await settings.click();
+  await expect(panel.getByRole("button",{name:"Check for updates"})).toBeVisible();
+  await expect(panel.getByRole("button",{name:"Refresh"})).toBeVisible();
+  await expect(panel.getByRole("button",{name:"Use my location"})).toBeVisible();
+  await panel.getByRole("button",{name:"Favorites"}).click();
   await expect(page.locator("#saved")).toBeVisible();
   await page.locator("#saved").getByRole("button",{name:"Sofia → Burgas"}).click();
-  await expect(stored).toHaveAttribute("aria-pressed","true");
-  await bar.getByRole("button",{name:"Favorites"}).click();
+  await expect(save).toHaveAttribute("aria-pressed","true");
+  await settings.click();
+  await panel.getByRole("button",{name:"Favorites"}).click();
   await page.locator("#saved").getByRole("button",{name:"Remove"}).click();
   await expect(save).toHaveAttribute("aria-pressed","false");
-  expect(await bar.boundingBox()).toEqual(before);
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("weather-route.trips.v1")).length)).toBe(0);
 });
-test("Android favorites toolbar stays stable on narrow screens with legacy language URL",async({page})=>{
+test("Android settings and save stay stable on narrow screens",async({page})=>{
   await page.setViewportSize({width:320,height:800});
   await enableAndroidControls(page);
   await page.goto(androidOrigin+"/index.html?lang=bg&origin=София&destination=Бургас");
-  const bar=page.locator("#trips");
-  const save=bar.getByRole("button",{name:"Save",exact:true});
+  const save=page.locator("#save-trip");
+  const primary=page.getByRole("button",{name:"Show route",exact:true});
   await expect(save).toBeVisible();
-  const before=await bar.boundingBox();
-  const update=bar.getByRole("button",{name:"Check for updates"});
-  const pos=await update.boundingBox();
+  const before=await save.boundingBox(), show=await primary.boundingBox();
+  expect(Math.abs(before.y+before.height/2-show.y-show.height/2)).toBeLessThan(2);
+  expect(before.x).toBeGreaterThanOrEqual(show.x+show.width);
   await save.click();
-  await expect(bar.getByRole("button",{name:"Saved ✓",exact:true})).toHaveAttribute("aria-pressed","true");
-  expect(await bar.boundingBox()).toEqual(before);
-  expect(await update.boundingBox()).toEqual(pos);
+  await expect(save).toHaveAttribute("aria-pressed","true");
+  expect(await save.boundingBox()).toEqual(before);
+  await page.getByRole("button",{name:"Settings",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Check for updates"})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1)).toBeTruthy();
 });
 
@@ -228,7 +239,7 @@ test("capture current README screenshots",async({page},testInfo)=>{
   await page.setViewportSize({width:390,height:844});
   await enableAndroidControls(page);
   await page.goto(androidOrigin+"/index.html?lang=en&origin=Sofia&destination=Burgas");
-  await expect(page.locator("#trips").getByRole("button",{name:"Favorites"})).toBeVisible();
+  await expect(page.locator("#save-trip")).toBeVisible();
   await expect(page.locator("#scene .pin").first()).toBeVisible();
   await page.screenshot({path:"docs/mobile.png",fullPage:true,animations:"disabled"});
 });
@@ -248,6 +259,7 @@ test("Use my location selects the correct city only after user action",async({pa
   await open(page);
   await expect(page.locator("h1")).toHaveText("SofiaBurgas");
   expect(reverseCalls).toBe(0);
+  await page.getByRole("button",{name:"Settings",exact:true}).click();
   await page.getByRole("button",{name:"Use my location"}).click();
   await expect(page.locator('input[name="origin"]')).toHaveValue("Plovdiv");
   await expect(page.locator("#location-status")).toContainText("Starting city selected");
@@ -262,6 +274,7 @@ test("location denial leaves manual city input intact",async({page})=>{
     Object.defineProperty(navigator,"geolocation",{value:{getCurrentPosition:(_,reject)=>reject({code:1})},configurable:true});
   });
   await open(page);
+  await page.getByRole("button",{name:"Settings",exact:true}).click();
   await page.getByRole("button",{name:"Use my location"}).click();
   await expect(page.locator("#location-status")).toContainText("Location permission denied");
   await expect(page.locator('input[name="origin"]')).toHaveValue("Sofia");
@@ -274,6 +287,7 @@ test("location works in City mode and handles reverse geocoder failure",async({p
   await page.route("https://api.bigdatacloud.net/**",route=>fail?route.fulfill({status:503}):route.fulfill({json:{city:"Plovdiv",countryCode:"BG"}}));
   await page.goto("/?city=true&origin=Sofia");
   await expect(page.locator("h1")).toHaveText("Sofia");
+  await page.getByRole("button",{name:"Settings",exact:true}).click();
   await page.getByRole("button",{name:"Use my location"}).click();
   await expect(page.locator("#location-status")).toContainText("Unable to find your city");
   await expect(page.locator('input[name="origin"]')).toHaveValue("Sofia");
@@ -286,22 +300,26 @@ test("location works in City mode and handles reverse geocoder failure",async({p
 });
 
 
-test("location icon sits beside Share in header without an empty status row",async({page})=>{
+test("settings gear sits beside Share and location is inside the disclosure",async({page})=>{
   for (const width of [320,360,390,1280]) {
     await page.setViewportSize({width,height:844});
     await open(page);
-    const locate=page.getByRole("button",{name:"Use my location",exact:true});
+    const gear=page.getByRole("button",{name:"Settings",exact:true});
     const share=page.getByRole("button",{name:"Share",exact:true});
-    await expect(page.locator("header .actions #locate")).toBeVisible();
-    await expect(locate).toHaveText("");
+    await expect(gear).toBeVisible();
+    await expect(page.locator("#settings-panel")).toBeHidden();
     await expect(page.locator("#location-status")).toBeHidden();
-    const l=await locate.boundingBox(), sh=await share.boundingBox();
+    const l=await gear.boundingBox(), sh=await share.boundingBox();
     expect(l.x+l.width).toBeLessThanOrEqual(sh.x);
     expect(Math.abs((l.y+l.height/2)-(sh.y+sh.height/2))).toBeLessThan(2);
     expect(l.width).toBeGreaterThanOrEqual(44);
     expect(l.height).toBeGreaterThanOrEqual(44);
+    await gear.click();
+    await expect(page.getByRole("button",{name:"Use my location"})).toBeVisible();
+    await gear.press("Escape");
+    await expect(page.locator("#settings-panel")).toBeHidden();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1)).toBeTruthy();
     await page.getByRole("button",{name:"City",exact:true}).click();
-    await expect(page.locator("header .actions #locate")).toBeVisible();
+    await expect(gear).toBeVisible();
   }
 });

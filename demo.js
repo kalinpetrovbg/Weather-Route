@@ -305,8 +305,8 @@ async function show(params) {
     depart: Number.isSafeInteger(+params.depart) ? +params.depart : 0,
   };
   for (const [k, v] of Object.entries({
-    origin: "Sofia",
-    destination: "Burgas",
+    origin: "Rome",
+    destination: "Munich",
     via1: "",
     via2: "",
   })) {

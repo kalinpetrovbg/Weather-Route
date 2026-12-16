@@ -3,10 +3,6 @@ const key = 'weather-route.trips.v1';
 const readTrips = () => JSON.parse(localStorage.getItem(key) || '[]');
 const css = document.createElement('style');
 css.textContent = `
-  #trips {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
-  #trips button {min-width:0;width:100%;height:44px;padding:4px 3px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #trips button[aria-pressed="true"] {color:#51e5d1;background:#1a333d;border-color:#51e5d1}
-  @media (max-width:340px) {#trips {grid-template-columns:repeat(2,minmax(0,1fr))}}
    #saved button {color:#b7d5e0;border:1px solid #294055;font-size:14px;min-height:44px;padding:8px 12px}
   #saved {width:92%;background:#101a29;color:white;border:1px solid #31445a;border-radius:20px}
   #saved::backdrop {background:#030911ce}
@@ -32,15 +28,17 @@ function button(label, action) {
 window.addEventListener('weather-render', ({detail: {data, open}}) => {
   const t = (_,en) => en;
   const root = document.querySelector('#weather');
-  const bar = document.createElement('div');
-  bar.id = 'trips';
-  root.querySelector('form').after(bar);
+  const panel = root.querySelector('#settings-panel');
+  const routeActions = root.querySelector('.route-actions');
+  const toggle = root.querySelector('#settings-toggle');
+  const closeSettings = () => { panel.hidden = true; toggle.setAttribute('aria-expanded','false'); };
   const list = document.createElement('dialog');
   list.id = 'saved';
   root.append(list);
   let syncSave = () => {};
   const title = t('Любими','Favorites');
   const saved = button(title, () => {
+    closeSettings();
     list.replaceChildren(button(t('Затвори','Close'), () => list.close()));
     const items = readTrips();
     if (!items.length) list.append(document.createTextNode(t('Няма запазени маршрути или градове.','No saved routes or cities.')));
@@ -61,31 +59,35 @@ window.addEventListener('weather-render', ({detail: {data, open}}) => {
     }
     list.showModal();
   });
-  bar.append(saved);
-  if (!data.error) {
+  panel.append(saved);
+  if (!data.error && data.rows?.length) {
     const trip = {city:data.city,alt:data.alt || 0};
     for (const name of data.city ? ['origin'] : ['origin','via1','via2','destination']) {
       trip[name] = data[name] || '';
       trip[name+'Choice'] = data[name+'Choice'] || '';
     }
     const sameTrip = x => JSON.stringify(x) === JSON.stringify(trip);
-    const save = button(t('Запази','Save'),()=>{
+    const save = button('',()=>{
       const items=readTrips();
       if (!items.some(sameTrip)) localStorage.setItem(key,JSON.stringify([trip,...items]));
       syncSave();
     });
+    save.id = 'save-trip';
+    save.innerHTML = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4L19 6"/></svg>';
     syncSave = () => {
       const exists=readTrips().some(sameTrip);
-      save.textContent=exists?t('Запазен','Saved ✓'):t('Запази','Save');
+      const label=exists?'Saved':'Save';
+      save.title=label;
+      save.setAttribute('aria-label',label);
       save.setAttribute('aria-pressed',String(exists));
     };
     syncSave();
-    bar.append(save);
+    routeActions.append(save);
   }
-  bar.append(button(t('Обнови','Refresh'),()=>open({...data,refresh:true})));
+  panel.append(button(t('Обнови','Refresh'),()=>{closeSettings();open({...data,refresh:true});}));
   const update=button(t('Версии','Updates'),()=>{window.location.href='/check-update'});
   update.setAttribute('aria-label',t('Провери за обновяване','Check for updates'));
-  bar.append(update);
+  panel.append(update);
   const link=document.createElement('a');
   link.href='/privacy.html';
   link.textContent=t('Поверителност','Privacy');

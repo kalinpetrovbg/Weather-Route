@@ -111,8 +111,8 @@ def submit():
 def clean(params):
     data = {"lang": "en",
             "city": str(params.get("city")).lower() == "true"}
-    for key, default in [("origin", "Sofia"),
-                         ("destination", "Burgas"),
+    for key, default in [("origin", "Rome"),
+                         ("destination", "Munich"),
                          ("via1", ""), ("via2", "")]:
         data[key] = str(params.get(key, default))[:80]
         data[key+"Choice"] = str(params.get(key+"Choice", ""))[:250]
