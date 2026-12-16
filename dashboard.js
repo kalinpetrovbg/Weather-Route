@@ -589,7 +589,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     <div class="sub"><h2>${d.city ? t("По часове", "Hourly forecast") : t("Прогноза по маршрута", "Route forecast")}</h2><small>${d.city ? zoneLabel : rows.length + " points · " + zoneLabel}</small></div>
     <div id="track" aria-label="${t("Прогнози", "Forecasts")}"></div>
     ${d.city ? "</section></div>" : ""}
-    ${d.city ? "" : `<p style="font-size:.85rem;line-height:1.6" aria-label="Weather risk legend"><span style="color:#51e5d1">● Normal</span> · <span style="color:#ffcb71">● Caution</span> · <span style="color:#ff876f">● High</span> · <span style="color:#ff4757">● Severe</span> · <span style="color:#9ca7ba">● Unknown</span></p>`}
+    ${d.city ? "" : `<p style="font-size:.85rem;line-height:1.6;text-align:center" aria-label="Weather risk legend"><span style="color:#51e5d1;white-space:nowrap">● Normal</span> · <span style="color:#ffcb71;white-space:nowrap">● Caution</span> · <span style="color:#ff876f;white-space:nowrap">● High</span> · <span style="color:#ff4757;white-space:nowrap">● Severe</span> · <span style="color:#9ca7ba;white-space:nowrap">● Unknown</span></p>`}
     ${
       d.city
         ? ""
