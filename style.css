@@ -926,3 +926,6 @@ summary {
 #scene .pin span[data-placement="below"] {top:calc(100% + 9px);left:50%;transform:translateX(-50%);}
 
 
+
+.user-timezone {display:flex;align-items:center;gap:6px;color:var(--soft);font-size:12px;margin:8px 0 0;}
+.user-timezone .icon {width:15px;height:15px;color:var(--mint);}

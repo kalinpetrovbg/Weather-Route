@@ -208,6 +208,7 @@ export function reading(report, stamp) {
   const [temp, feels, rh, rain, wind, code, precipitation, windGusts, visibility, snowfall] = keys.map((k) => h[k][i]);
   return {
     Час: clock(stamp, report.timezone),
+    timestamp: stamp,
     Време: condition(code),
     "°C": roundTemperature(temp),
     "Усеща се °C": roundTemperature(feels),
@@ -287,9 +288,9 @@ async function plan(d) {
   d.later = [0, 3600, 7200].map((delay) => {
     const when = clock(depart + delay, d.zone).slice(0, 11);
     try {
-      return [when, peak(list[d.alt], delay)];
+      return [when, peak(list[d.alt], delay), depart + delay];
     } catch {
-      return [when, null];
+      return [when, null, depart + delay];
     }
   });
 }
@@ -300,6 +301,7 @@ async function show(params) {
   const sequence = ++request;
   const d = {
     lang: "en",
+    autoLocate: params.autoLocate === true,
     city: String(params.city) === "true",
     alt: [1, 2].includes(+params.alt) ? +params.alt : 0,
     depart: Number.isSafeInteger(+params.depart) ? +params.depart : 0,
@@ -344,5 +346,6 @@ async function show(params) {
 if (typeof document !== "undefined") {
   const initial = Object.fromEntries(new URLSearchParams(location.search));
 
-  show(initial);
+  const explicitTrip = ["origin","destination","via1","via2","originChoice","destinationChoice","via1Choice","via2Choice","depart","alt"].some(k => k in initial);
+  show({...initial, autoLocate: !explicitTrip});
 }

@@ -99,7 +99,7 @@ def plan(data, now):
             risk = None if None in values else max(values)
         except ForecastError:
             risk = None
-        data["later"].append([clock.strftime("%d.%m · %H:%M"), risk])
+        data["later"].append([clock.strftime("%d.%m · %H:%M"), risk, depart + delay])
 
 
 def submit():
@@ -122,7 +122,12 @@ def clean(params):
     return data
 
 
-data = clean(st.session_state.get("search", st.query_params.to_dict()))
+params = st.session_state.get("search", st.query_params.to_dict())
+data = clean(params)
+data["autoLocate"] = not st.session_state.get("location_started", False) and not any(
+    key in params for key in ("origin", "destination", "via1", "via2", "originChoice",
+                              "destinationChoice", "via1Choice", "via2Choice", "depart", "alt"))
+st.session_state["location_started"] = True
 try:
     plan(data, int(time()))
 except ForecastError as exc:

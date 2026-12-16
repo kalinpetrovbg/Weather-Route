@@ -157,7 +157,7 @@ def reading(item, stamp):
         raise ForecastError("Невалидни данни за времето.")
     temp, feels, humidity, rain, wind, code, precipitation, gusts, visibility, snowfall = values
     zone = ZoneInfo(item["timezone"])
-    return {"Час": datetime.fromtimestamp(stamp, zone).strftime("%d.%m %H:%M %Z"),
+    return {"Час": datetime.fromtimestamp(stamp, zone).strftime("%d.%m %H:%M %Z"), "timestamp": stamp,
             "Време": condition(code), "°C": round_temperature(temp), "Усеща се °C": round_temperature(feels),
             "Валеж %": rain, "Вятър км/ч": wind, "Влажност %": humidity,
             "weatherCode": code, "rawTemperature": temp, "precipitation": precipitation,

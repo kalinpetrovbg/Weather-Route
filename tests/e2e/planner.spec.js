@@ -35,11 +35,31 @@ test.beforeEach(async({page})=>{
   await page.route("https://tile.openstreetmap.org/**",r=>r.fulfill({status:200,contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=","base64")}));
 });
 const open = page=>page.goto("/?lang=en&origin=Sofia&destination=Burgas");
-test("default route is Rome to Munich",async({page})=>{
+test("default route is Rome to Munich if location is denied",async({page})=>{
+  await page.addInitScript(()=>Object.defineProperty(navigator,"geolocation",{value:{getCurrentPosition:(_,reject)=>reject({code:1})},configurable:true}));
   await page.goto("/");
   await expect(page.locator("h1")).toHaveText("RomeMunich");
   await expect(page.locator('input[name="origin"]')).toHaveValue("Rome");
   await expect(page.locator('input[name="destination"]')).toHaveValue("Munich");
+});
+test("startup location automatically plans from detected city, in device time zone",async({page,context})=>{
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({latitude:42.1,longitude:24.7});
+  let reverseCalls=0;
+  await page.route("https://api.bigdatacloud.net/**",async route=>{
+    reverseCalls++;
+    await route.fulfill({json:{city:"Plovdiv",countryCode:"BG"}});
+  });
+  await page.goto("/");
+  await expect(page.locator("h1")).toHaveText("PlovdivMunich");
+  await expect(page.locator('input[name="origin"]')).toHaveValue("Plovdiv");
+  expect(reverseCalls).toBe(1);
+  const zone=await page.evaluate(()=>Intl.DateTimeFormat().resolvedOptions().timeZone);
+  await expect(page.locator(".user-timezone")).toContainText(zone);
+  const first=page.locator('select[name="depart"] option').nth(1);
+  const value=Number(await first.getAttribute("value"));
+  const expected=await page.evaluate(stamp=>new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(stamp*1000)),value);
+  await expect(first).toContainText(expected);
 });
 test("route, map, forecast selection, alternatives and departure comparison",async({page})=>{
   await open(page);

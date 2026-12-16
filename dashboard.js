@@ -84,7 +84,16 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       r.name = r.name.replace(/^км /, "km ");
     });
   const val = (v, unit = "") => (v == null ? "—" : v + unit);
-  const hour = (row) => row["Час"].split(" ")[1];
+  const userZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const userClock = new Intl.DateTimeFormat("en-GB", {timeZone:userZone,day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZoneName:"short"});
+  function displayClock(stamp, fallback = "") {
+    if (!Number.isFinite(stamp)) return fallback;
+    const parts = Object.fromEntries(userClock.formatToParts(new Date(stamp * 1000)).map(p=>[p.type,p.value]));
+    return parts.day + "." + parts.month + " " + parts.hour + ":" + parts.minute + " " + parts.timeZoneName;
+  }
+  const rowClock = (r) => displayClock(r.timestamp, r["Час"]);
+  const hour = (row) => rowClock(row).split(" ")[1];
+  const zoneLabel = esc(userZone);
   const riskText = (r) => {
     const risk = drivingRisk(r);
     return risk.label + (risk.reasons.length ? " · " + risk.reasons.join(", ") : "") +
@@ -114,13 +123,14 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
         ? ""
         : `<button type="button" id="swap" aria-label="${t("Размени градовете", "Swap cities")}">${icon("swap")}</button>
       ${field("destination", t("До", "To"), "pin")}
-      <label class="field depart">${icon("clock")}<span>${t("Тръгване", "Departure")}
+      <label class="field depart">${icon("clock")}<span>${t("Тръгване", "Departure")} · Your time
       <select aria-label="${t("Тръгване", "Departure")}" name="depart"><option value="0">${t("Сега", "Now")}</option>
-      ${(d.times || []).map(([v, s]) => `<option value="${v}" ${v === d.depart ? "selected" : ""}>${s}</option>`).join("")}</select></span>${icon("down")}</label>`
+      ${(d.times || []).map(([v, s]) => `<option value="${v}" ${v === d.depart ? "selected" : ""}>${esc(displayClock(v,s))}</option>`).join("")}</select></span>${icon("down")}</label>`
     }
     <div class="route-actions"><button class="primary">${d.city ? t("Прогноза", "Forecast") : t("Покажи маршрута", "Show route")}</button></div>
     ${d.city ? "" : `<details class="via" ${d.via1 || d.via2 ? "open" : ""}><summary>${t("Междинни спирки", "Waypoints")}</summary><div>${field("via1", t("Спирка 1", "Stop 1"), "pin")}${field("via2", t("Спирка 2", "Stop 2"), "pin")}</div></details>`}</form>
     <small id="location-status" role="status" aria-live="polite"></small>
+    <div class="user-timezone" aria-label="Your time zone">${icon("clock")}<span>Your time zone: ${zoneLabel}</span></div>
     <div id="options"></div>
     <div id="result"></div>
     <footer>${t("Прогноза от", "Forecast by")} <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> · GeoNames　 /　 ${t("Маршрут от", "Route by")} <a href="https://project-osrm.org/" target="_blank">OSRM</a></footer>`;
@@ -252,13 +262,16 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
   // One-shot consent; only city-centre data is stored or included in share links.
   const locate = $("#locate");
   const locationStatus = $("#location-status");
-  locate.onclick = async () => {
+  let autoCancelled = false;
+  form.addEventListener("input", () => { autoCancelled = true; });
+  form.addEventListener("change", () => { autoCancelled = true; });
+  async function locateCity(automatic = false) {
     const input = form.elements.namedItem("origin");
     const initial = input.value;
     const select = form.elements.namedItem("originChoice");
     const initialChoice = select.value;
     if (!navigator.geolocation || !window.isSecureContext) {
-      locationStatus.textContent = "Location is unavailable. Enter a city manually.";
+      if (!automatic) locationStatus.textContent = "Location is unavailable. Enter a city manually.";
       return;
     }
     locate.disabled = true;
@@ -269,7 +282,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
         navigator.geolocation.getCurrentPosition(resolve, reject, {
           enableHighAccuracy: false, timeout: 15000, maximumAge: 0
         }));
-      if (!locate.isConnected) return;
+      if (!locate.isConnected || (automatic && autoCancelled)) return;
       const {latitude, longitude} = position.coords;
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
           Math.abs(latitude) > 90 || Math.abs(longitude) > 180) throw Error("location");
@@ -301,20 +314,31 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
         (!p.country_code || p.country_code===country));
       const nearest = candidates.sort((a,b)=>distance(a)-distance(b))[0];
       if (!nearest || distance(nearest)>100) throw Error("location");
-      if (!locate.isConnected || input.value!==initial || select.value!==initialChoice) return;
+      if (!locate.isConnected || (automatic && autoCancelled) || input.value!==initial || select.value!==initialChoice) return;
       const label = [...new Set([nearest.name,nearest.admin1,nearest.country].filter(Boolean))].join(", ") +
         " (" + nearest.latitude.toFixed(2) + ", " + nearest.longitude.toFixed(2) + ")";
       input.value = nearest.name;
       selectedPlaces.set("origin",{name:nearest.name,label});
       select.replaceChildren(new Option(label,label,true,true));
       setSettings(false);
-      locationStatus.textContent = d.city ? "City selected. Tap Forecast." : "Starting city selected. Tap Show route.";
+      if (automatic) {
+        const destination = form.elements.namedItem("destination");
+        if (destination && destination.value.toLowerCase() === nearest.name.toLowerCase()) {
+          destination.value = "Rome";
+          form.elements.namedItem("destinationChoice").replaceChildren();
+        }
+        send(d.city);
+      } else {
+        locationStatus.textContent = d.city ? "City selected. Tap Forecast." : "Starting city selected. Tap Show route.";
+      }
     } catch (error) {
-      if (locate.isConnected) locationStatus.textContent = error?.code===1
+      if (locate.isConnected && !(automatic && autoCancelled)) locationStatus.textContent = error?.code===1
         ? "Location permission denied. Allow location in app or browser settings, or enter a city manually."
         : "Unable to find your city. Enter it manually or try again.";
-    } finally { if (locate.isConnected) { locate.disabled = false; locate.removeAttribute("aria-busy"); } }
-  };
+    } finally { if (locate.isConnected) { locate.disabled = false; locate.removeAttribute("aria-busy"); if (automatic && autoCancelled) locationStatus.textContent = ""; } }
+  }
+  locate.onclick = () => locateCity(false);
+  if (d.autoLocate) queueMicrotask(() => locateCity(true));
   function paramsFor(city, swap) {
     const params = {
       lang: "en",
@@ -351,6 +375,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     return params;
   }
   function send(city = d.city, swap = false, alt = 0) {
+    autoCancelled = true;
     const params = { ...paramsFor(city, swap), alt };
     $(".primary").textContent = t("Зареждане…", "Loading…");
     setTriggerValue("submit", params);
@@ -443,7 +468,8 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     const name = r["Време"],
       snow = name.includes("Сняг"),
       rain = /дъжд|ръмеж|буря/i.test(name);
-    const night = +hour(r).slice(0, 2) < 6 || +hour(r).slice(0, 2) >= 20;
+    const localHour = Number(r["Час"].split(" ")[1].slice(0, 2));
+    const night = localHour < 6 || localHour >= 20;
     const clear = name.includes("Ясно"),
       sun = clear || name.includes("Разкъсана");
     const cloud = "M36 88a22 22 0 0 1-2-44 32 32 0 0 1 61-1 23 23 0 1 1 4 45Z";
@@ -471,7 +497,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       `<div class="top"><b>${esc(r.name)}</b><div class="arrows">
       <button aria-label="${t("Предишна точка", "Previous point")}" ${selected === 0 ? "disabled" : ""}>${icon("back")}</button>
       <button aria-label="${t("Следваща точка", "Next point")}" ${selected >= (d.city ? Math.min(rows.length, days * 24) : rows.length) - 1 ? "disabled" : ""}>${icon("next")}</button></div></div>
-      <small>${r["Час"]}</small>
+      <small>${esc(rowClock(r))}${r["Час"] !== rowClock(r) ? ` · Local: ${esc(r["Час"])}` : ""}</small>
       <div class="sky">${art(r, "big")}<div><strong>${val(r["°C"], "°")}</strong>
       <div class="condition">${translateCondition(r["Време"])}</div></div></div>
       <small>${t("Усеща се като", "Feels like")} ${val(r["Усеща се °C"], "°C")}</small>
@@ -560,7 +586,7 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     }
     <section id="details"></section></div>
     ${d.city ? '<section class="city-hours">' : ""}
-    <div class="sub"><h2>${d.city ? t("По часове", "Hourly forecast") : t("Прогноза по маршрута", "Route forecast")}</h2><small>${d.city ? d.zone : rows.length + t(" точки", " points")}</small></div>
+    <div class="sub"><h2>${d.city ? t("По часове", "Hourly forecast") : t("Прогноза по маршрута", "Route forecast")}</h2><small>${d.city ? zoneLabel : rows.length + " points · " + zoneLabel}</small></div>
     <div id="track" aria-label="${t("Прогнози", "Forecasts")}"></div>
     ${d.city ? "</section></div>" : ""}
     ${d.city ? "" : `<p style="font-size:.85rem;line-height:1.6" aria-label="Weather risk legend"><span style="color:#51e5d1">● Normal</span> · <span style="color:#ffcb71">● Caution</span> · <span style="color:#ff876f">● High</span> · <span style="color:#ff4757">● Severe</span> · <span style="color:#9ca7ba">● Unknown</span></p>`}
@@ -568,15 +594,15 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       d.city
         ? ""
         : `<div class="later"><div><h2>${t("Кога да тръгна?", "When to leave?")}</h2><small>${t("Максимална вероятност за валеж по пътя", "Peak precipitation probability at sampled points")}</small></div>
-    ${d.later.map(([t, v]) => `<div>${t} <b>${val(v, "%")}</b></div>`).join("")}</div>
-    <p>${t("Часовете са местни. Прогнозата е за най-близкия кръгъл час. Времето за път е без трафик на живо и почивки.", "Local times, nearest hourly forecast. Driving time excludes live traffic and breaks. Weather risk is advisory, not a road-condition or safety guarantee.")}</p>`
+    ${d.later.map(([t, v, stamp]) => `<div>${esc(displayClock(stamp,t))} <b>${val(v, "%")}</b></div>`).join("")}</div>
+    <p>${t("Часовете са местни. Прогнозата е за най-близкия кръгъл час. Времето за път е без трафик на живо и почивки.", "Times shown in your device time zone. Point details also show local time when different. Forecasts use the nearest hourly reading. Driving time excludes live traffic and breaks. Weather risk is advisory, not a road-condition or safety guarantee.")}</p>`
     }`;
   function timeline() {
     const list = d.city ? rows.slice(0, days * 24) : rows;
     $("#track").innerHTML = list
       .map(
         (r, i) => `<button class="stop" data-i="${i}">
-      <small>${d.city ? r["Час"].slice(0, 5) : esc(r.name)}</small><b>${hour(r)}</b>
+      <small>${d.city ? rowClock(r).slice(0, 5) : esc(r.name)}</small><b>${hour(r)}</b>
       <div>${art(r, i)}${val(r["°C"], "°")}</div>
       <small>${icon("drop")}${val(r["Валеж %"], "%")}</small>${d.city ? "" : `<small style="color:${drivingRisk(r).color}" title="${esc(riskText(r))}">● ${esc(["Normal","Caution","High risk","Severe risk"][drivingRisk(r).level] || "Unknown")}</small>`}</button>`,
       )
