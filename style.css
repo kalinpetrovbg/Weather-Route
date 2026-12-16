@@ -925,11 +925,4 @@ summary {
 #scene .pin span[data-placement="above"] {bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);}
 #scene .pin span[data-placement="below"] {top:calc(100% + 9px);left:50%;transform:translateX(-50%);}
 
-/* Weather Route is a route planner first; city forecasts are a secondary view. */
-#weather .route-return {background:transparent;border-color:transparent;padding:0;}
-#weather .route-return button {min-height:44px;color:var(--mint);border:1px solid var(--line);background:#101a29;}
-@media (max-width:740px) {
-  #weather .route-return {width:100%;justify-content:flex-start;}
-  #weather .route-return button {flex:0 1 auto;padding:8px 12px;}
-  #weather .route-return .icon {display:block;}
-}
+

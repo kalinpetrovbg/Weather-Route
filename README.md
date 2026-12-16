@@ -5,7 +5,7 @@
 
 English is the interface language on web and Android. City suggestions still support Latin and Cyrillic queries.
 
-The default route is Rome → Munich, an Alpine journey that can demonstrate the weather risk markers using live forecasts. The route planner is the primary screen; city forecasts are available through Settings → City forecast, with a direct Back to route action.
+The default route is Rome → Munich, an Alpine journey that can demonstrate the weather risk markers using live forecasts. The Route tab is active by default; switch to the City tab for a local hourly forecast.
 
 What will the weather be like **when you get there**? Pick a road trip, compare available routes, and see the forecast at your estimated arrival time along the way.
 
