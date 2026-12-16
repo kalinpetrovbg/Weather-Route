@@ -872,3 +872,11 @@ summary {
   #weather .facts i {height:24px;margin:0 6px;}
   #weather .facts small {font-size:14px;font-weight:500;}
 }
+
+/* Desktop route summary: emphasize distance, duration and arrival. */
+@media (min-width: 741px) {
+  #weather .headline .facts {font-size:clamp(18px,1.65vw,24px);font-weight:650;gap:12px;flex-wrap:wrap;}
+  #weather .headline .facts .icon {width:24px;height:24px;}
+  #weather .headline .facts small {font-size:14px;font-weight:500;}
+  #weather .headline .facts i {height:23px;margin:0 6px;}
+}
