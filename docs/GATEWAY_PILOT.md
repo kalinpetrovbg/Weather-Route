@@ -99,3 +99,5 @@ repository requirements and run `python -m unittest -v`.
   step; do not use the development server exposed on 0.0.0.0.
 
 For live provider configuration, initialize the P07 quota ledger and set explicit provider limits first. Running the all-disabled local smoke does not require the ledger.
+
+P08: Optional gated public geocoding/routing access via `WR_PUBLIC_PROVIDERS` and `WR_PUBLIC_READY=1` is implemented but disabled by default; no public forecast access. See [P08 client acceptance](P08_CLIENT_ACCEPTANCE.md) for rate/HTTPS/proxy and readiness requirements. Operator-only probe uses the token outside the clients.

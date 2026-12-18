@@ -154,7 +154,7 @@ export default function render({ parentElement, data: d, setTriggerValue, geocod
     <div class="user-timezone" aria-label="Your time zone">${icon("clock")}<span>Your time zone: ${zoneLabel}</span></div>
     <div id="options"></div>
     <div id="result"></div>
-    <footer>${t("Прогноза от", "Forecast by")} <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> · GeoNames　 /　 ${t("Маршрут от", "Route by")} <a href="https://project-osrm.org/" target="_blank">OSRM</a></footer>`;
+    <footer>${t("Прогноза от", "Forecast by")} ${d.weatherProvider === "weatherapi" ? '<a href="https://www.weatherapi.com/" target="_blank">WeatherAPI.com</a>' : '<a href="https://open-meteo.com/" target="_blank">Open-Meteo</a>'} · <a href="https://www.geonames.org/" target="_blank">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank">CC BY 4.0</a>)　 /　 ${t("Маршрут от", "Route by")} ${d.routingProvider === "tomtom-orbis" ? '<a href="https://www.tomtom.com/" target="_blank">TomTom</a>' : '<a href="https://project-osrm.org/" target="_blank">OSRM</a>'}</footer>`;
   root
     .querySelectorAll("input")
     .forEach((input) => (input.onfocus = () => input.select()));
@@ -606,9 +606,9 @@ export default function render({ parentElement, data: d, setTriggerValue, geocod
     ${
       d.city
         ? ""
-        : `<div class="later"><div><h2>${t("Кога да тръгна?", "When to leave?")}</h2><small>${t("Максимална вероятност за валеж по пътя", "Peak precipitation probability at sampled points")}</small></div>
+        : `<div class="later"><div><h2>${t("Кога да тръгна?", "When to leave?")}</h2><small>${t("Максимална вероятност за валеж по пътя", "Highest chance of rain/snow along route")}</small></div>
     ${d.later.map(([t, v, stamp]) => `<div>${esc(displayClock(stamp,t))} <b>${val(v, "%")}</b></div>`).join("")}</div>
-    <p>${t("Часовете са местни. Прогнозата е за най-близкия кръгъл час. Времето за път е без трафик на живо и почивки.", "Times shown in your device time zone. Point details also show local time when different. Forecasts use the nearest hourly reading. Driving time excludes live traffic and breaks. Weather risk is advisory, not a road-condition or safety guarantee.")}</p>`
+    <p>${t("Часовете са местни. Прогнозата е за най-близкия кръгъл час. Времето за път е без трафик на живо и почивки.", `Times shown in your device time zone. Point details also show local time when different. Forecasts use the nearest hourly reading. ${d.routingProvider === "tomtom-orbis" ? "Driving time uses selected-departure traffic estimates and excludes breaks. Later departure comparisons reuse the route duration." : "Driving time excludes live traffic and breaks."} Weather risk is advisory, not a road-condition or safety guarantee.`)}</p>`
     }`;
   function timeline() {
     const renderStop = (r, i) => `<button class="stop" data-i="${i}">
@@ -759,3 +759,4 @@ export default function render({ parentElement, data: d, setTriggerValue, geocod
     map?.remove();
   };
 }
+

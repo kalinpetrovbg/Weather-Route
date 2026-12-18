@@ -121,3 +121,5 @@ For the lightweight, offline-tested local city search candidate and its import p
 The private [P06 FastAPI gateway pilot](docs/GATEWAY_PILOT.md) provides versioned endpoints for local city lookup, routing and hourly forecasts. The public Web and Android application still use the existing providers; production activation is gated by budget controls and real acceptance tests.
 
 [P07 safeguards](docs/P07_SAFEGUARDS.md) add bounded in-memory weather caching, duplicate-request coalescing, rate limits and persistent aggregate provider budgets for the private pilot. No TomTom route cache or public activation.
+
+[P08 client integration](docs/P08_CLIENT_ACCEPTANCE.md) adds the shared configurable HTTPS gateway adapters, staged public provider controls and private live probe. Existing Web and Android development providers remain active until EC2 and account acceptance; the new Android candidate is 1.0.19.

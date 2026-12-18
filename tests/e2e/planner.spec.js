@@ -66,6 +66,7 @@ test("route, map, forecast selection, alternatives and departure comparison",asy
   await expect(page.locator("h1")).toHaveText("SofiaBurgas");
   await expect(page.locator("#options button")).toHaveCount(2);
   await expect(page.locator(".later")).toContainText("40%");
+  await expect(page.locator(".later")).toContainText("Highest chance of rain/snow along route");
   await page.locator("#options button").nth(1).click();
   await expect(page.locator("#options button").nth(1)).toHaveAttribute("aria-pressed","true");
   await page.locator("#track .stop").last().click();
@@ -239,7 +240,7 @@ test("route and city temperature displays use whole degrees, including negatives
 // the native WebView packages. This is not a native Android instrumentation test.
 // Serve the packaged WebView assets at their actual Android origin.
 const androidOrigin="https://appassets.androidplatform.net";
-async function enableAndroidControls(page) {
+async function enableAndroidControls(page, gateway = false) {
   await page.route(androidOrigin+"/**",async route=>{
     const url=new URL(route.request().url());
     const path=url.pathname==="/"||url.pathname==="/index.html"?"/index.html":
@@ -251,9 +252,39 @@ async function enableAndroidControls(page) {
         '<script type="module" src="./mobile.js"></script><script type="module" src="./demo.js">'
       );
       await route.fulfill({response,body:html});
+    }else if(gateway && path==="/providers.js"){
+      const body=(await response.text()).replace("geocoding: false,","geocoding: true,").replace("routing: false,","routing: true,");
+      await route.fulfill({response,body});
     }else await route.fulfill({response});
   });
 }
+
+test("staged gateway via Android origin with no embedded credentials",async({page})=>{
+  await enableAndroidControls(page,true);
+  const headers={"access-control-allow-origin":androidOrigin,"access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"content-type"};
+  let routeCalls=0;
+  await page.route("https://api.weatherroute.kalin-petrov.com/**",async r=>{
+    if(r.request().method()==="OPTIONS"){await r.fulfill({status:204,headers});return;}
+    expect(r.request().headers().authorization).toBeUndefined();
+    const path=new URL(r.request().url()).pathname;
+    if(path==="/v1/capabilities"){
+      await r.fulfill({headers,json:{apiVersion:"1",geocoding:"geonames",routing:"tomtom-orbis",weather:"disabled",maxForecastDays:0}});return;
+    }
+    const body=r.request().postDataJSON();
+    if(path==="/v1/geocode"){await r.fulfill({headers,json:{provider:"geonames",results:[places[body.name]]}});return;}
+    expect(path).toBe("/v1/routes");
+    routeCalls++;
+    const pathPoints=body.places.map(p=>p.pos);
+    const route={provider:"tomtom-orbis",distance:500000,duration:10800,path:pathPoints,points:body.places.map((p,i)=>({...p,pathIndex:i,elapsed:10800*i,etaInterpolated:false})),etaMethod:"provider-progress-with-geometry-interpolation",maxProgressGapSeconds:10800};
+    await r.fulfill({headers,json:{provider:"tomtom-orbis",routes:[route]}});
+  });
+  await page.setViewportSize({width:360,height:800});
+  await page.goto(androidOrigin+"/index.html?origin=Sofia&destination=Burgas");
+  await expect(page.locator("h1")).toHaveText("SofiaBurgas");
+  await expect(page.locator(".later")).toContainText("Highest chance of rain/snow along route");
+  await expect(page.locator("footer")).toContainText("TomTom");
+  expect(routeCalls).toBe(1);
+});
 
 test("Android settings and adjacent save: persistent saved state, reopen and remove",async({page})=>{
   await enableAndroidControls(page);
@@ -442,3 +473,4 @@ test("desktop trip metrics are prominent and stay responsive",async({page})=>{
   await page.locator("#track .stop").last().click();
   await expect(page.locator("#scene .pin").last()).toHaveAttribute("aria-pressed","true");
 });
+
