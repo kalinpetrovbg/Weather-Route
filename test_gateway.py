@@ -15,6 +15,7 @@ from server.providers.tomtom import TomTomProvider, TomTomError
 from server.providers.weatherapi import WeatherAPIProvider, WeatherAPIError, FIELDS
 from server.providers.geonames import GeoNamesGeocoder, GeocodingError
 from server.providers.geonames_import import build_database
+from server.safeguards import QuotaLedger
 from test_geonames_provider import city
 from server.providers.open_meteo import OpenMeteoDevelopmentProvider
 from test_tomtom_provider import PLACES, long_route, response as route_response
@@ -227,9 +228,14 @@ class ConfigurationTests(unittest.TestCase):
         self.assertNotIn(TOKEN, repr(s))
 
     def test_open_meteo_explicit_development_preserves_seven_days(self):
-        service = load_services({"WR_GATEWAY_ACCESS_TOKEN":TOKEN,
-                   "WR_WEATHER_PROVIDER":"open-meteo-development","WR_ALLOW_NONCOMMERCIAL_DEV":"1"})
-        self.assertEqual(service.weather.max_forecast_days, 7)
+        with TemporaryDirectory() as tmp:
+            ledger = str(Path(tmp) / "quota.json")
+            QuotaLedger(ledger).initialize()
+            service = load_services({"WR_GATEWAY_ACCESS_TOKEN":TOKEN,
+                       "WR_WEATHER_PROVIDER":"open-meteo-development","WR_ALLOW_NONCOMMERCIAL_DEV":"1",
+                       "WR_QUOTA_LEDGER":ledger,"WR_OPEN_METEO_DAILY_LIMIT":"100",
+                       "WR_OPEN_METEO_MONTHLY_LIMIT":"1000"})
+            self.assertEqual(service.weather.max_forecast_days, 7)
         transport = Mock(return_value=Mock(status_code=200, **{"json.return_value":open_meteo_fixture()}))
         weather = OpenMeteoDevelopmentProvider(transport=transport)
         client = TestClient(create_app(Services(weather=weather, token=TOKEN)), headers=AUTH)
@@ -247,7 +253,7 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(client.post("/v1/forecast", json={"points":[[27,42]]}).status_code,502)
 
     def test_bounded_vendor_stream(self):
-        mock = Mock(status_code=200)
+        mock = Mock(status_code=200, headers={})
         manager = Mock()
         manager.__enter__ = Mock(return_value=mock)
         manager.__exit__ = Mock(return_value=False)
