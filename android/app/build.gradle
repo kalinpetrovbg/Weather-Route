@@ -13,8 +13,8 @@ android {
         applicationId 'io.github.kalinpetrovbg.weatherroute'
         minSdk 26
         targetSdk 36
-        versionCode 19
-        versionName '1.0.18'
+        versionCode 20
+        versionName '1.0.19'
     }
     signingConfigs {
         if (System.getenv('WR_STORE')) {
@@ -44,3 +44,4 @@ tasks.register('copyWeather', Sync) {
     into layout.buildDirectory.dir('weatherAssets')
 }
 preBuild.dependsOn copyWeather
+

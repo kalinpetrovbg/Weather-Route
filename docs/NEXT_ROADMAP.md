@@ -117,3 +117,12 @@ Status: implemented and offline tested; see [P07 safeguards](P07_SAFEGUARDS.md).
 - Persistent aggregate UTC daily/monthly quota ledger (JSON, file lock and atomic durable writes), explicit provider budgets required, pre-request reservation including failed attempts. No user/route history or additional database service. App-side limits are not vendor account-wide spending caps.
 - Global/endpoint rolling rate limits; bounded request/streaming response sizes, one provider operation, best-effort monotonic upstream deadlines. Public abuse protections and real production capacity/account verification remain outstanding.
 - 17 new offline tests; 98 Python and 23 JS unit tests passed locally. Twenty identical eligible fixture forecasts use one simulated upstream call. P08 real acceptance and shared client connection next; P09 private EC2 deployment and gated public activation.
+
+## P08 — Shared client / staged acceptance
+
+Status: client and API integration implemented, simulated tests added; actual provider credentials, real routing/forecast validation, EC2 and native device acceptance still pending. See [P08 client acceptance](P08_CLIENT_ACCEPTANCE.md).
+
+- Shared Web/Android gateway adapters with explicit source rollout switches default off, exact HTTPS host allowlist, capabilities checks, no secrets, retries or implicit fallback. Forecast still requires seven days; selected departure passed to TomTom when enabled.
+- Optional explicitly gated anonymous geocoding/routing only with bounded ephemeral per-peer rate limits and P07 aggregate budgets; no public weather mode because available candidates are not commercially equivalent. Pilot operator token remains private; proxy controls required before public rollout.
+- Requested UI wording: Highest chance of rain/snow along route; dynamic provider credit and Android version 1.0.19 (versionCode 20). Public services unchanged until P09.
+- Private opt-in live probe through the guarded gateway for long route cases and optional endpoint forecasts, never executed without credentials/EC2. P09 private deployment and measured acceptance next.

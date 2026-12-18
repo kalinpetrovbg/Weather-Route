@@ -26,7 +26,8 @@ public final class MainActivity extends Activity {
         "/index.html", "/demo.js", "/providers.js", "/dashboard.js", "/style.css", "/privacy.html", "/mobile.js", "/vendor/maplibre-gl.js", "/vendor/maplibre-gl.css");
     private static final List<String> SERVICES = Arrays.asList(
         "api.open-meteo.com", "geocoding-api.open-meteo.com",
-        "router.project-osrm.org", "tiles.openfreemap.org", "api.bigdatacloud.net");
+        "router.project-osrm.org", "tiles.openfreemap.org", "api.bigdatacloud.net",
+        "api.weatherroute.kalin-petrov.com");
     private WebView web;
     private static final int LOCATION_REQUEST = 52;
     private GeolocationPermissions.Callback locationCallback;
@@ -223,3 +224,4 @@ public final class MainActivity extends Activity {
         super.onDestroy();
     }
 }
+

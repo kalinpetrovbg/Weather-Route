@@ -1,9 +1,9 @@
 // Static deployment adapter. Uses the same dashboard and URL contract as Streamlit.
 import render from "./dashboard.js";
-import { createProviders, clearProviderCache, forecastFields as keys } from "./providers.js";
+import { createConfiguredProviders, clearProviderCache, forecastFields as keys } from "./providers.js";
 // Backwards-compatible exports for existing tests and consumers.
 export { get, routePoints, validateForecast } from "./providers.js";
-const providers = createProviders();
+const providers = createConfiguredProviders();
 const now = () => Math.floor(Date.now() / 1000);
 async function resolve(d, key, services) {
   const name = d[key].trim();
@@ -101,6 +101,8 @@ export function reading(report, stamp) {
   };
 }
 export async function plan(d, services = providers) {
+  d.routingProvider = services.routing.id || "osrm";
+  d.weatherProvider = services.weather.id || "open-meteo";
   const origin = await resolve(d, "origin", services);
   const start = now(),
     first = Math.ceil(start / 1800) * 1800;
@@ -117,20 +119,19 @@ export async function plan(d, services = providers) {
     if (!d.rows.length) throw Error("range");
     return;
   }
-  const stops = await Promise.all(
-    ["via1", "via2"].filter((k) => d[k].trim()).map((k) => resolve(d, k, services)),
-  );
+  const stops = [];
+  for (const k of ["via1", "via2"].filter(k => d[k].trim())) stops.push(await resolve(d,k,services));
   const places = [origin, ...stops, await resolve(d, "destination", services)];
   if (places.some((p, i) => i > 0 && String(p.pos) === String(places[i-1].pos))) throw Error("same");
-  const routes = await services.routing.alternatives(places);
-  if (!routes?.length) throw Error("route");
-  const list = routes.map(route => route.points);
-  const reports = await services.weather.hourly(list.flat());
   if (d.depart && (d.depart < start || d.depart >= first + 432000)) {
     d.expired = true;
     d.depart = 0;
   }
   const depart = d.depart || start;
+  const routes = await services.routing.alternatives(places,{depart:d.depart || null});
+  if (!routes?.length) throw Error("route");
+  const list = routes.map(route => route.points);
+  const reports = await services.weather.hourly(list.flat());
   const sample = (pts, delay) =>
     pts.map((p) => ({
       ...p,
@@ -198,6 +199,9 @@ async function show(params) {
       range: ["Избери по-ранно тръгване.", "Choose an earlier departure."],
       route: ["Няма маршрут или данните за него са непълни.", "No route available or route data is incomplete."],
       rate: ["Достигнат е лимитът за заявки. Опитай по-късно.", "Rate limit reached. Try again later."],
+      quota: ["Достигнат е лимитът на услугата.", "Provider quota reached. Try again later."],
+      busy: ["Услугата е заета.", "Service is busy. Please try again shortly."],
+      plan: ["Прогнозата не покрива целия период.", "The forecast provider does not cover the required period."],
       data: ["Непълни данни за времето. Опитай отново.", "Incomplete weather data. Please try again."],
     };
     [d.error, d.errorEN] = errors[e.message] || [
@@ -221,3 +225,4 @@ if (typeof document !== "undefined") {
   const explicitTrip = ["origin","destination","via1","via2","originChoice","destinationChoice","via1Choice","via2Choice","depart","alt"].some(k => k in initial);
   show({...initial, autoLocate: !explicitTrip});
 }
+

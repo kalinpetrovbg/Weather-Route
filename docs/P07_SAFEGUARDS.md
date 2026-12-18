@@ -112,3 +112,5 @@ pilot token or vendor secrets enter Web/Android, confirm weather horizon,
 TomTom long alternatives, account-specific quotas, real traffic/cache
 behavior and global publication access controls. P09: EC2 private deployment,
 HTTPS and public activation only after readiness gates.
+
+P08 additionally implements bounded per-peer ephemeral anonymous rate buckets for explicitly approved public geocoding/routing; this mode stays disabled by default. See [P08 client acceptance](P08_CLIENT_ACCEPTANCE.md).

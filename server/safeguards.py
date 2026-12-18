@@ -267,3 +267,33 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+class ClientRateLimiter:
+    """Bounded ephemeral client buckets; trust only the ASGI peer address."""
+    def __init__(self, *, clock=monotonic, max_clients=1024):
+        import secrets
+        self.salt = secrets.token_bytes(32)
+        self.clock, self.max_clients = clock, max_clients
+        self.clients = {}
+        self.lock = Lock()
+
+    def allow(self, host, scope):
+        import hmac
+        key = hmac.digest(self.salt, host.encode("utf-8"), "sha256")
+        now = self.clock()
+        with self.lock:
+            for old in [k for k, (seen, _) in self.clients.items() if now - seen >= 60]:
+                self.clients.pop(old)
+            entry = self.clients.get(key)
+            if entry is None:
+                if len(self.clients) >= self.max_clients:
+                    return False  # Do not let new identities evict live buckets.
+                limiter = RateLimiter(clock=self.clock, limits={
+                    "all": 40, "geocode": 30, "routes": 4,
+                    "forecast": 8, "capabilities": 10,
+                })
+            else:
+                _, limiter = entry
+            self.clients[key] = (now, limiter)
+            return limiter.allow(scope)

@@ -22,7 +22,7 @@ from .providers.geonames import GeoNamesGeocoder, GeocodingError
 from .providers.open_meteo import OpenMeteoDevelopmentProvider, OpenMeteoError
 from .providers.tomtom import TomTomProvider, TomTomError
 from .providers.weatherapi import WeatherAPIProvider, WeatherAPIError
-from .safeguards import (BudgetTransport, CachedWeather, GuardError, QuotaLedger, RateLimiter)
+from .safeguards import (BudgetTransport, CachedWeather, GuardError, QuotaLedger, RateLimiter, ClientRateLimiter)
 
 MAX_BODY_BYTES = 16 * 1024
 MAX_VENDOR_BYTES = 8 * 1024**2
@@ -73,6 +73,7 @@ class Services:
     weather: object | None = None
     token: str = field(default="", repr=False)
     allowed_origins: tuple[str, ...] = ()
+    public_providers: tuple[str, ...] = ()
 
 
 def load_services(env=None):
@@ -136,8 +137,16 @@ def load_services(env=None):
     elif weather == "open-meteo-development":
         guarded = transport("open-meteo", "OPEN_METEO", "GET")
         forecast = CachedWeather(OpenMeteoDevelopmentProvider(transport=guarded), guarded)
+    public = tuple(dict.fromkeys(v.strip() for v in env.get("WR_PUBLIC_PROVIDERS", "").split(",") if v.strip()))
+    # Weather candidates do not yet meet the commercial seven-day gate.
+    if not set(public) <= {"geocoding", "routing"}:
+        raise ValueError("Only validated geocoding/routing are eligible for staged public exposure")
+    if public and (env.get("WR_PUBLIC_READY") != "1" or not token or not origins):
+        raise ValueError("Public mode requires explicit readiness, private operator token and CORS origins")
+    if ("geocoding" in public and not geo_path) or ("routing" in public and router is None):
+        raise ValueError("Public provider must be configured")
     return Services(GeoNamesGeocoder(geo_path) if geo_path else None,
-                    router, forecast, token, origins)
+                    router, forecast, token, origins, public)
 
 
 Longitude = Annotated[float, Field(strict=True, ge=-180, le=180, allow_inf_nan=False)]
@@ -288,6 +297,7 @@ def create_app(services=None):
     # One upstream or database operation at a time on the small EC2 instance.
     work = BoundedSemaphore(1)
     limiter = RateLimiter()
+    client_limiter = ClientRateLimiter()
     flight_lock = Lock()
     flights = {}
 
@@ -298,13 +308,23 @@ def create_app(services=None):
     def private(request: Request, authorization: Annotated[str | None, Header()] = None):
         if not services.token:
             raise error("disabled", 503)
+        scope = request.url.path.rsplit("/", 1)[-1]
         expected = ("Bearer " + services.token).encode("utf-8")
         given = (authorization or "").encode("utf-8")
-        if not hmac.compare_digest(given, expected):
-            raise HTTPException(401, detail={"code": "unauthorized"},
-                                headers={"WWW-Authenticate": "Bearer"})
-        if not limiter.allow(request.url.path.rsplit("/", 1)[-1]):
+        operator = hmac.compare_digest(given, expected)
+        public_scope = (scope == "capabilities" and bool(services.public_providers)) or (
+            {"geocode":"geocoding","routes":"routing"}.get(scope) in services.public_providers)
+        # Explicit partial rollout supports anonymous apps without distributing
+        # the private operator token. Forecast stays private in this phase.
+        if not operator:
+            if authorization is not None or not public_scope:
+                raise HTTPException(401, detail={"code": "unauthorized"},
+                                    headers={"WWW-Authenticate": "Bearer"})
+            if request.client is None or not client_limiter.allow(request.client.host, scope):
+                raise HTTPException(429, detail={"code": "rate"}, headers={"Retry-After": "60"})
+        if not limiter.allow(scope):
             raise HTTPException(429, detail={"code": "rate"}, headers={"Retry-After": "60"})
+        return operator
 
     @contextmanager
     def operation(provider):
@@ -330,16 +350,19 @@ def create_app(services=None):
         # Liveness only: no vendor calls, DB reads, secrets or server details.
         return {"status": "ok", "apiVersion": API_VERSION}
 
-    @app.get("/v1/capabilities", dependencies=private_guard)
-    def capabilities():
+    @app.get("/v1/capabilities")
+    def capabilities(operator: Annotated[bool, Depends(private)]):
+        geo = services.geocoder if operator or "geocoding" in services.public_providers else None
+        router = services.router if operator or "routing" in services.public_providers else None
+        weather = services.weather if operator else None
         return {
             "apiVersion": API_VERSION, "pilot": True,
-            "geocoding": "geonames" if services.geocoder else "disabled",
-            "routing": services.router.id if services.router else "disabled",
-            "weather": services.weather.id if services.weather else "disabled",
-            "maxForecastDays": services.weather.max_forecast_days if services.weather else 0,
+            "geocoding": "geonames" if geo else "disabled",
+            "routing": router.id if router else "disabled",
+            "weather": weather.id if weather else "disabled",
+            "maxForecastDays": weather.max_forecast_days if weather else 0,
             "maxForecastPointsPerRequest": MAX_FORECAST_POINTS,
-            "forecastCache": isinstance(services.weather, CachedWeather),
+            "forecastCache": isinstance(weather, CachedWeather),
             "providerBudgetsRequired": True,
         }
 
