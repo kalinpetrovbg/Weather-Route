@@ -56,10 +56,13 @@ test("startup location waits for opt-in and clears demo destination",async({page
   await expect(invite).toBeHidden();
   expect(reverseCalls).toBe(0);
   await expect(invite).toBeVisible({timeout:15000});
+  await expect(page.getByRole("dialog",{name:"Personalize WeatherRoute"})).toBeVisible();
   expect(reverseCalls).toBe(0);
   await page.getByRole("button",{name:"Use my location",exact:true}).click();
   await expect(page.locator('input[name="destination"]')).toHaveValue("");
-  await expect(page.locator("#result")).toContainText("Enter a destination");
+  await expect(page.locator("#options")).toContainText("Example route");
+  await expect(page.locator("h1")).toHaveText("RomeMunich");
+  await expect(page.locator('input[name="destination"]')).toBeFocused();
   await expect(page.locator('input[name="origin"]')).toHaveValue("Plovdiv");
   expect(reverseCalls).toBe(1);
   const zone=await page.evaluate(()=>Intl.DateTimeFormat().resolvedOptions().timeZone);
