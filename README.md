@@ -1,11 +1,13 @@
 # Weather Route
 
+Current source version: **v1.0.21** (Web and Android).
+
 [![Tests](https://github.com/kalinpetrovbg/Weather-Route/actions/workflows/tests.yml/badge.svg)](https://github.com/kalinpetrovbg/Weather-Route/actions/workflows/tests.yml)
 [**Open the live demo**](https://kalinpetrovbg.github.io/Weather-Route/) · [Rome → Munich demo](https://kalinpetrovbg.github.io/Weather-Route/?lang=en&origin=Rome&destination=Munich)
 
 English is the interface language on web and Android. City suggestions still support Latin and Cyrillic queries.
 
-On a fresh launch without an explicit trip, Weather Route asks for location permission and, if allowed, automatically plans from the detected city to Munich (Rome if already in Munich). Rome → Munich is the fallback example when location is unavailable or denied. Explicit trip links and saved trips are not replaced. The Route tab is active by default; switch to the City tab for a local hourly forecast.
+On a fresh launch without an explicit trip or saved route, Weather Route displays the Rome → Munich example. After eight seconds it offers an optional location dialog, unless the user has already started editing the trip. Choosing Use my location requests device permission, fills the detected starting city and clears and focuses the destination field. The example map and forecast remain labelled Example route until a destination is selected. Choosing Not now or denying permission leaves the example unchanged. Saved routes and explicit trip links take precedence. The Route tab is active by default; switch to City for a local hourly forecast.
 
 What will the weather be like **when you get there**? Pick a road trip, compare available routes, and see the forecast at your estimated arrival time along the way.
 
@@ -32,7 +34,7 @@ Screenshots are captured from the actual application by Playwright, using reprod
 The app checks for newer stable releases on open/resume (at most once every six hours after a successful check) and has an **Updates** action (Check for updates) inside Settings. It offers an APK download; Android requires confirmation to install. It never silently installs updates.
 
 
-The [Android project](android/) packages the English-language planner with local favorites and Android sharing. Use the checkmark beside **Show route** (or **Forecast**) to save the selected route (including stops and alternative) or city locally. **Settings → Favorites** reopens it with the current departure time and fresh forecast; it does not store a weather snapshot. Location permission is optional and requested on a fresh launch without an explicit trip or when **Use my location** is tapped. See the [privacy policy](https://kalinpetrovbg.github.io/Weather-Route/privacy.html).
+The [Android project](android/) packages the English-language planner with local favorites and Android sharing. Use the checkmark beside **Show route** (or **Forecast**) to save the selected route (including stops and alternative) or city locally. **Settings → Favorites** reopens it with the current departure time and fresh forecast; it does not store a weather snapshot. Location permission is optional and requested only after the user chooses **Use my location** in the onboarding dialog or Settings. See the [privacy policy](https://kalinpetrovbg.github.io/Weather-Route/privacy.html).
 
 To build a test APK, install JDK 21, Android SDK Platform 36 and Build Tools 35.0.0, set `ANDROID_HOME`, then run:
 
@@ -108,9 +110,9 @@ Routes exclude live traffic, rest stops and time spent at waypoints. Weather bet
 
 ## Data and privacy
 
-When you allow location on startup or tap **Use my location**, your device coordinates go directly to BigDataCloud for city-level reverse geocoding; the resulting city is matched to an Open-Meteo city centre. Exact device coordinates are not stored in favorites or shared links. See [BigDataCloud's fair use policy](https://www.bigdatacloud.com/docs/article/fair-use-policy-for-free-client-side-reverse-geocoding-api). City names go to [Open-Meteo / GeoNames](https://open-meteo.com/en/docs/geocoding-api). Coordinates go to [OSRM](https://project-osrm.org/) and [Open-Meteo](https://open-meteo.com/en/docs). Vector map tiles are served by [OpenFreeMap](https://openfreemap.org/) (© OpenMapTiles); road and map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Weather data © Open-Meteo under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+When you grant permission after choosing **Use my location**, your device coordinates go directly to BigDataCloud for city-level reverse geocoding; the resulting city is matched to an Open-Meteo city centre. Exact device coordinates are not stored in favorites or shared links. See [BigDataCloud's fair use policy](https://www.bigdatacloud.com/docs/article/fair-use-policy-for-free-client-side-reverse-geocoding-api). City names go to [Open-Meteo / GeoNames](https://open-meteo.com/en/docs/geocoding-api). Coordinates go to [OSRM](https://project-osrm.org/) and [Open-Meteo](https://open-meteo.com/en/docs). Vector map tiles are served by [OpenFreeMap](https://openfreemap.org/) (© OpenMapTiles); road and map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Weather data © Open-Meteo under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Shared URLs include the selected locations and trip settings. Use the public demo URL to share outside your computer. Streamlit caches locations for 24 hours, routes for one hour and weather for 15 minutes. Public endpoints may throttle requests or be unavailable. Review [Open-Meteo terms](https://open-meteo.com/en/terms), [OSRM usage](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy) and [OpenFreeMap terms](https://openfreemap.org/tos/) before scaling.
+Shared URLs include the selected locations and trip settings. Use the public demo URL to share outside your computer. Streamlit caches locations for 24 hours, routes for one hour and weather for 15 minutes. Public endpoints may throttle requests or be unavailable. The public demo is not approved for commercial production: Open-Meteo free API access is restricted to non-commercial use, and the OSRM demo endpoint requires separate usage-policy review. A gateway alone does not grant commercial rights. Review [Open-Meteo terms](https://open-meteo.com/en/terms), [OSRM usage](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy) and [OpenFreeMap terms](https://openfreemap.org/tos/) before scaling.
 
 
 The static Web and Android builds bundle MapLibre GL JS through `npm install` (generated `vendor/` assets). Run this before a local Android build. If WebGL or the renderer is unavailable, the route remains available as a labelled schematic without a basemap. The legacy Streamlit entry point uses that schematic unless MapLibre assets are separately integrated.
@@ -122,4 +124,8 @@ The private [P06 FastAPI gateway pilot](docs/GATEWAY_PILOT.md) provides versione
 
 [P07 safeguards](docs/P07_SAFEGUARDS.md) add bounded in-memory weather caching, duplicate-request coalescing, rate limits and persistent aggregate provider budgets for the private pilot. No TomTom route cache or public activation.
 
-[P08 client integration](docs/P08_CLIENT_ACCEPTANCE.md) adds the shared configurable HTTPS gateway adapters, staged public provider controls and private live probe. Existing Web and Android development providers remain active until EC2 and account acceptance; the new Android candidate is 1.0.19.
+[P08 client integration](docs/P08_CLIENT_ACCEPTANCE.md) adds the shared configurable HTTPS gateway adapters, staged public provider controls and private live probe. Existing Web and Android development providers remain active until EC2 and account acceptance; the gateway remains inactive in the v1.0.21 source.
+
+## License
+
+WeatherRoute's original code and assets are proprietary. See [LICENSE](LICENSE). Third-party software, data and services remain subject to their respective licenses and terms.
