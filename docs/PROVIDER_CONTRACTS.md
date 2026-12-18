@@ -19,3 +19,7 @@ BigDataCloud reverse geocoding stays client-side under user location consent; do
 Keep any TomTom, WeatherAPI and GeoNames secrets in server environment variables. Web and Android should call the same HTTPS API with validated bounded requests; update the Android host allowlist, privacy policy and dynamic attribution before enabling a new provider. Do not fall back silently to a provider with incompatible commercial terms or materially different data. Tests should use fixtures without keys, and live acceptance tests must verify real alternatives for long routes, hourly coverage, correct ETAs and waypoint handling.
 
 No gateway is deployed by this step. No paid services are activated.
+
+## Server-side evaluation adapters
+
+`server/providers/weatherapi.py` is an offline-tested Python candidate for the future gateway. Its `forecast(points, days=3)` returns a list of canonical reports in input order (including duplicates); the gateway can associate that list with the requested positions and the Web/Android adapter can build its Map. It does not import or alter the static frontend. See [WeatherAPI evaluation](WEATHERAPI_EVALUATION.md) for limitations, error codes, coverage checks and live-test gates.

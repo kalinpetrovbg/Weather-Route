@@ -16,7 +16,7 @@ jobs:
           node-version: '24'
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest -v
-      - run: python -m compileall -q main.py backend.py
+      - run: python -m compileall -q main.py backend.py server
       - run: node --check dashboard.js
       - run: node --check demo.js
       - run: node --check providers.js
@@ -102,3 +102,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Refresh README screenshots from tested UI"
           git push origin HEAD:main
+
