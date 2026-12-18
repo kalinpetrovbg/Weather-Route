@@ -191,7 +191,7 @@ async function show(params) {
     d.error = "Няма интернет. Включи връзката и натисни Обнови.";
     d.errorEN = "Offline. Reconnect and tap Refresh.";
   } else try {
-    await plan(d);
+    if (d.city || d.destination.trim()) await plan(d);
   } catch (e) {
     const errors = {
       city: ["Провери имената на градовете.", "Check the city names."],
