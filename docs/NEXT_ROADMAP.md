@@ -62,20 +62,31 @@ OpenFreeMap + MapLibre replaces direct public OSM raster requests in the static 
 
 ## P02 — shared Web/Android provider boundary
 
-Status: implemented on the review branch; combined P01/P02 GitHub Actions run 50259837342 passed. Native Android and live-map tests remain outstanding. See [provider contracts](PROVIDER_CONTRACTS.md).
+Status: merged into main with P01/P03; automated tests, Pages deployment and Android build passed (runs 50272802182 and 50272802138). Native device testing remains outstanding. See [provider contracts](PROVIDER_CONTRACTS.md).
 
 - Separate geocoding, route alternatives with geometry and cumulative ETA, and hourly forecast adapters from the trip planner.
 - Route, City, autocomplete and location city matching use the same geocoding contract in Web/Android. BigDataCloud remains a direct client-side reverse-geocoder.
 - Preserve the existing development endpoints and forecast horizon until replacement providers pass their acceptance criteria. No new external service is activated.
 - Add packaged module to Pages and Android; test independently replaceable providers, long route alternatives, forecast validation/batching, and existing browser flows.
 
-Next: TomTom Orbis routing (P04), GeoNames-based geocoding (P05), FastAPI gateway (P06), caching/rate limits (P07), acceptance tests (P08), AWS deployment (P09). Live credentials, current commercial usage terms, and cloud capacity are separate release gates.
+Next: GeoNames-based geocoding (P05), FastAPI gateway (P06), caching/rate limits (P07), acceptance tests (P08), AWS deployment (P09). Live credentials, current commercial usage terms, and cloud capacity are separate release gates.
 
 ## P03 — WeatherAPI evaluation adapter
 
-Status: server-only evaluation adapter implemented on the review branch. Offline Python tests and existing JavaScript unit tests pass; live account and combined CI verification are separate gates.
+Status: server-only evaluation adapter merged into main. Combined CI passed (50268665185, 50272802182). The live-account test and activation gates remain outstanding.
 
 - [WeatherAPI integration notes](WEATHERAPI_EVALUATION.md) — a normalized hourly report with weather, timestamp and timezone, missing data and risk-field handling, bounded requests and sanitized errors.
 - Free account limit (verified 18 Dec 2026): 100,000 calls per month and three forecast calendar days; not equivalent to the current five-day experience. Each unique weather point spends one call in this pilot. Do not enable this provider in production or pay for a plan without approval.
 - A server environment variable supplies the key when a real evaluation is requested; no key is needed for offline tests. No AWS resources or paid services provisioned.
 - Keep the existing provider active. Before switching, test the free-plan response after any trial, coverage and field availability, build the shared gateway and quota safeguards, and require explicit approval for any loss of forecast coverage.
+
+
+## P04 — TomTom Orbis routing evaluation adapter
+
+Status: server-only candidate implemented and offline tested; live routing and activation remain outstanding. See [TomTom evaluation](TOMTOM_EVALUATION.md).
+
+- Orbis **v3** POST schema, two additional alternative routes requested in a single call, optional UTC departure timestamp, historical/live traffic modes.
+- Use real per-leg geometry and route progress anchors to calculate cumulative distance and elapsed time. Include each waypoint once; mark any between-anchor interpolated ETAs. No application-level 100 km distance restriction.
+- Offline fixtures cover >900 km alternatives, a 5,500 km trip, large geometry, missing progress, waypoint order, duplicate geometry, credentials and error handling. These are not live routing results.
+- No new credentials, cloud resources, paid plan or top-up. OSRM remains active pending gateway, verified long-distance alternatives, provider terms and production budget/rate limits.
+- Explicit live probe can request one predefined journey at a time, consuming quota only when launched with the opt-in flag and a configured key.
