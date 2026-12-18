@@ -16,7 +16,7 @@ BigDataCloud reverse geocoding stays client-side under user location consent; do
 
 ## Future gateway
 
-Keep any TomTom, WeatherAPI and GeoNames secrets in server environment variables. Web and Android should call the same HTTPS API with validated bounded requests; update the Android host allowlist, privacy policy and dynamic attribution before enabling a new provider. Do not fall back silently to a provider with incompatible commercial terms or materially different data. Tests should use fixtures without keys, and live acceptance tests must verify real alternatives for long routes, hourly coverage, correct ETAs and waypoint handling.
+Keep TomTom and WeatherAPI secrets in server environment variables. Local GeoNames requires no API key; configure a read-only database path on the server. Web and Android should call the same HTTPS API with validated bounded requests; update the Android host allowlist, privacy policy and dynamic attribution before enabling a new provider. Do not fall back silently to a provider with incompatible commercial terms or materially different data. Tests should use fixtures without keys, and live acceptance tests must verify real alternatives for long routes, hourly coverage, correct ETAs and waypoint handling.
 
 No gateway is deployed by this step. No paid services are activated.
 
@@ -26,3 +26,5 @@ No gateway is deployed by this step. No paid services are activated.
 
 
 `server/providers/tomtom.py` implements `alternatives(places, depart=None, max_alternatives=2, traffic="live")`, returning the same route objects as the P02 frontend (metres, seconds, [lon, lat] geometry, cumulative ETA checkpoints). Each checkpoint includes `etaInterpolated` and `pathIndex`; each route includes `etaMethod` and `maxProgressGapSeconds`. The latter reflects the largest gap between accepted provider/leg anchors. Preserve these metadata in the future gateway and distinguish estimates from direct provider progress. Temporal departure comparisons must re-route or clearly disclose when they reuse one route's durations. See [TomTom evaluation](TOMTOM_EVALUATION.md).
+
+`server/providers/geonames.py` implements `GeoNamesGeocoder(path).search(name, count=8, language="en", country_code=None)` and returns normalized P02 city objects with a stable numeric GeoNames ID. Canonical display names are not guaranteed English; Unicode aliases are indexed for searching. Populate the server database through the explicit local import CLI; see [GeoNames evaluation](GEONAMES_EVALUATION.md). Missing or invalid databases return typed service errors, not an empty success or a silent remote fallback.
