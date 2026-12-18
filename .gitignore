@@ -19,3 +19,8 @@ vendor/
 weatherroute-data/
 
 .venv-gateway/
+
+# Private runtime quota ledger (store outside repository)
+quota.json
+quota.json.lock
+.quota-*

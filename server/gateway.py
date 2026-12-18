@@ -5,12 +5,13 @@ import hmac
 import json
 import os
 import re
-from threading import BoundedSemaphore
+from threading import BoundedSemaphore, Event, Lock
+from time import monotonic
 from typing import Annotated, Literal
 from unicodedata import category
 from urllib.parse import urlsplit
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -21,6 +22,7 @@ from .providers.geonames import GeoNamesGeocoder, GeocodingError
 from .providers.open_meteo import OpenMeteoDevelopmentProvider, OpenMeteoError
 from .providers.tomtom import TomTomProvider, TomTomError
 from .providers.weatherapi import WeatherAPIProvider, WeatherAPIError
+from .safeguards import (BudgetTransport, CachedWeather, GuardError, QuotaLedger, RateLimiter)
 
 MAX_BODY_BYTES = 16 * 1024
 MAX_VENDOR_BYTES = 8 * 1024**2
@@ -29,16 +31,23 @@ API_VERSION = "1"
 
 
 class VendorResponse:
-    def __init__(self, status, raw):
+    def __init__(self, status, raw, headers=None):
         self.status_code = status
         self.raw = raw
+        self.headers = headers or {}
 
     def json(self):
         return json.loads(self.raw)
 
 
-def bounded_request(method, url, **kwargs):
+def bounded_request(method, url, *, deadline=None, **kwargs):
     """Limit decompressed vendor response bytes, including chunked responses."""
+    deadline = deadline if deadline is not None else monotonic() + 45
+    remaining = deadline - monotonic()
+    if remaining <= 0:
+        raise requests.RequestException("Vendor deadline exceeded")
+    connect, read = kwargs.get("timeout", (4, 15))
+    kwargs["timeout"] = (min(connect, remaining), min(read, remaining))
     with requests.request(method, url, stream=True, **kwargs) as response:
         if response.status_code != 200:
             # Preserve the bounded error body for vendor-specific error codes too.
@@ -47,10 +56,14 @@ def bounded_request(method, url, **kwargs):
             limit = MAX_VENDOR_BYTES
         raw = bytearray()
         for chunk in response.iter_content(chunk_size=16384):
+            if monotonic() >= deadline:
+                raise requests.RequestException("Vendor deadline exceeded")
             if len(raw) + len(chunk) > limit:
                 raise requests.RequestException("Vendor response exceeds pilot limit")
             raw.extend(chunk)
-        return VendorResponse(response.status_code, raw)
+        if monotonic() >= deadline:
+            raise requests.RequestException("Vendor deadline exceeded")
+        return VendorResponse(response.status_code, raw, response.headers)
 
 
 @dataclass(frozen=True)
@@ -84,19 +97,45 @@ def load_services(env=None):
                 or parts.query or parts.fragment or parts.username or parts.password
                 or "*" in origin):
             raise ValueError("WR_ALLOWED_ORIGINS must contain exact HTTPS origins")
+    # Verify required keys before loading the persistent budget state.
+    if routing == "tomtom" and not env.get("TOMTOM_API_KEY", "").strip():
+        raise TomTomError("configuration")
+    if weather == "weatherapi" and not env.get("WEATHERAPI_KEY", "").strip():
+        raise WeatherAPIError("configuration")
+    if weather == "open-meteo-development" and env.get("WR_ALLOW_NONCOMMERCIAL_DEV") != "1":
+        raise ValueError("Open-Meteo development mode requires explicit non-commercial opt-in")
+
+    ledger = None
+    if routing != "disabled" or weather != "disabled":
+        path = env.get("WR_QUOTA_LEDGER", "")
+        if not path or not os.path.isabs(path):
+            raise ValueError("An initialized absolute WR_QUOTA_LEDGER is required")
+        ledger = QuotaLedger(path)
+        ledger.validate()
+
+    def transport(provider, prefix, method):
+        values = []
+        for period in ("DAILY", "MONTHLY"):
+            name = f"WR_{prefix}_{period}_LIMIT"
+            raw = env.get(name, "")
+            if not re.fullmatch(r"[1-9][0-9]{0,8}", raw):
+                raise ValueError(f"{name} must be an explicit positive integer")
+            values.append(int(raw))
+        if values[0] > values[1]:
+            raise ValueError("Daily budget cannot exceed monthly budget")
+        return BudgetTransport(provider, method, ledger, tuple(values), bounded_request)
+
     router = None
     if routing == "tomtom":
-        router = TomTomProvider(api_key=env.get("TOMTOM_API_KEY", ""),
-                                transport=lambda url, **kw: bounded_request("POST", url, **kw))
+        router = TomTomProvider(api_key=env["TOMTOM_API_KEY"],
+                                transport=transport("tomtom", "TOMTOM", "POST"))
     forecast = None
     if weather == "weatherapi":
-        forecast = WeatherAPIProvider(api_key=env.get("WEATHERAPI_KEY", ""),
-                                     transport=lambda url, **kw: bounded_request("GET", url, **kw))
+        guarded = transport("weatherapi", "WEATHERAPI", "GET")
+        forecast = CachedWeather(WeatherAPIProvider(api_key=env["WEATHERAPI_KEY"], transport=guarded), guarded)
     elif weather == "open-meteo-development":
-        if env.get("WR_ALLOW_NONCOMMERCIAL_DEV") != "1":
-            raise ValueError("Open-Meteo development mode requires explicit non-commercial opt-in")
-        forecast = OpenMeteoDevelopmentProvider(
-            transport=lambda url, **kw: bounded_request("GET", url, **kw))
+        guarded = transport("open-meteo", "OPEN_METEO", "GET")
+        forecast = CachedWeather(OpenMeteoDevelopmentProvider(transport=guarded), guarded)
     return Services(GeoNamesGeocoder(geo_path) if geo_path else None,
                     router, forecast, token, origins)
 
@@ -248,12 +287,15 @@ def create_app(services=None):
                            allow_credentials=False)
     # One upstream or database operation at a time on the small EC2 instance.
     work = BoundedSemaphore(1)
+    limiter = RateLimiter()
+    flight_lock = Lock()
+    flights = {}
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_request, _exc):
         return JSONResponse({"detail": {"code": "input"}}, status_code=422)
 
-    def private(authorization: Annotated[str | None, Header()] = None):
+    def private(request: Request, authorization: Annotated[str | None, Header()] = None):
         if not services.token:
             raise error("disabled", 503)
         expected = ("Bearer " + services.token).encode("utf-8")
@@ -261,6 +303,8 @@ def create_app(services=None):
         if not hmac.compare_digest(given, expected):
             raise HTTPException(401, detail={"code": "unauthorized"},
                                 headers={"WWW-Authenticate": "Bearer"})
+        if not limiter.allow(request.url.path.rsplit("/", 1)[-1]):
+            raise HTTPException(429, detail={"code": "rate"}, headers={"Retry-After": "60"})
 
     @contextmanager
     def operation(provider):
@@ -270,6 +314,10 @@ def create_app(services=None):
             raise HTTPException(503, detail={"code": "busy"}, headers={"Retry-After": "2"})
         try:
             yield
+        except GuardError as exc:
+            code = str(exc)
+            raise error("quota" if code == "quota" else "data" if code == "data" else "unavailable",
+                        429 if code == "quota" else 502 if code == "data" else 503) from None
         except (TomTomError, WeatherAPIError, OpenMeteoError, GeocodingError) as exc:
             raise translated(exc) from None
         finally:
@@ -291,6 +339,8 @@ def create_app(services=None):
             "weather": services.weather.id if services.weather else "disabled",
             "maxForecastDays": services.weather.max_forecast_days if services.weather else 0,
             "maxForecastPointsPerRequest": MAX_FORECAST_POINTS,
+            "forecastCache": isinstance(services.weather, CachedWeather),
+            "providerBudgetsRequired": True,
         }
 
     @app.post("/v1/geocode", dependencies=private_guard)
@@ -311,16 +361,47 @@ def create_app(services=None):
                 max_alternatives=query.maxAlternatives, traffic=query.traffic)
             return JSONResponse({"provider": services.router.id, "routes": result})
 
+    def weather_response(query, reports):
+        if len(reports) != len(query.points):
+            raise error("data", 502)
+        return JSONResponse({"provider": services.weather.id, "days": query.days, "reports": [
+            {"pos": pos, "report": report} for pos, report in zip(query.points, reports)]})
+
     @app.post("/v1/forecast", dependencies=private_guard)
     def forecast(query: WeatherInput):
-        with operation(services.weather):
-            if query.days > services.weather.max_forecast_days:
-                raise error("plan", 422)  # Never silently downgrade the forecast horizon.
-            reports = services.weather.forecast(query.points, days=query.days)
-            if len(reports) != len(query.points):
-                raise error("data", 502)
-            return JSONResponse({"provider": services.weather.id, "days": query.days, "reports": [
-                {"pos": pos, "report": report} for pos, report in zip(query.points, reports)]})
+        weather = services.weather
+        if weather is None:
+            raise error("disabled", 503)
+        if query.days > weather.max_forecast_days:
+            raise error("plan", 422)  # Never silently downgrade.
+        if not isinstance(weather, CachedWeather):
+            with operation(weather):
+                return weather_response(query, weather.forecast(query.points, days=query.days))
+        cached = weather.peek(query.points, query.days)
+        if cached is not None:
+            return weather_response(query, cached)
+        # Exact identical point sets/day requests share one in-flight operation.
+        # Followers may consume only validated, cache-eligible results, not
+        # responses prohibited by vendor freshness headers.
+        key = (tuple(sorted(set(query.points))), query.days)
+        with flight_lock:
+            event = flights.get(key)
+            leader = event is None
+            if leader:
+                event = flights[key] = Event()
+        if not leader:
+            if event.wait(2):
+                cached = weather.peek(query.points, query.days)
+                if cached is not None:
+                    return weather_response(query, cached)
+            raise HTTPException(503, detail={"code": "busy"}, headers={"Retry-After": "2"})
+        try:
+            with operation(weather):
+                return weather_response(query, weather.forecast(query.points, days=query.days))
+        finally:
+            with flight_lock:
+                flights.pop(key, None)
+                event.set()
 
     return app
 

@@ -32,3 +32,5 @@ No gateway is deployed by this step. No paid services are activated.
 ## P06 gateway HTTP boundary
 
 The private [gateway pilot](GATEWAY_PILOT.md) uses POST `/v1/geocode`, `/v1/routes` and `/v1/forecast`; GET `/healthz` and `/v1/capabilities`. JSON forecast reports return an ordered `[{pos, report}]` list, allowing the client to build the same position Map across batches of up to ten points. Capabilities report maxForecastDays so the client never silently drops coverage. Public clients must not embed the private pilot token; P07 safeguards and P08 integration precede activation. No exact device telemetry or user/route history is stored.
+
+P07 adds a shared RAM-only forecast cache with exact position/day keys and bounded freshness; quotas persist as aggregate provider counts only. No TomTom route caching. Live provider selection requires an initialized ledger and explicit daily/monthly budgets. Repeated eligible weather requests do not reserve additional vendor units on cache hits. See [P07 safeguards](P07_SAFEGUARDS.md).

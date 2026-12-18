@@ -108,3 +108,12 @@ Status: implemented and offline-tested; local Uvicorn health smoke passed. See [
 - Versioned capabilities, local GeoNames, TomTom alternatives with ETA metadata, weather reports with batching. WeatherAPI three-day maximum is explicit, never a silent downgrade. Open-Meteo development adapter preserves seven days only for explicitly opted-in noncommercial testing.
 - Validated bounded inputs, one concurrent operation, bounded vendor response bytes, sanitized errors and no automatic fallback. 23 new offline API tests; 81 Python plus 23 JS unit tests passed.
 - P07: shared cache, request coalescing, rate limits, wall-clock deadlines, provider quotas and budget safeguards; P08: real provider acceptance plus shared client adapter; P09: EC2 deployment and stable HTTPS domain.
+
+## P07 — Cache and provider cost controls
+
+Status: implemented and offline tested; see [P07 safeguards](P07_SAFEGUARDS.md). No EC2 installation or live provider account activation.
+
+- RAM-only weather cache (8 MiB serialized bytes/512 entries/10-minute ceiling) with exact coordinate/day keys, overlapping batch reuse, upstream cache header checks and identical in-flight forecast coalescing. TomTom route responses are not cached or retained due to documented no-cache/no-transform directives.
+- Persistent aggregate UTC daily/monthly quota ledger (JSON, file lock and atomic durable writes), explicit provider budgets required, pre-request reservation including failed attempts. No user/route history or additional database service. App-side limits are not vendor account-wide spending caps.
+- Global/endpoint rolling rate limits; bounded request/streaming response sizes, one provider operation, best-effort monotonic upstream deadlines. Public abuse protections and real production capacity/account verification remain outstanding.
+- 17 new offline tests; 98 Python and 23 JS unit tests passed locally. Twenty identical eligible fixture forecasts use one simulated upstream call. P08 real acceptance and shared client connection next; P09 private EC2 deployment and gated public activation.

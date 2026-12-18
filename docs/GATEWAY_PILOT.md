@@ -3,7 +3,7 @@
 Private, single-worker pilot for the existing shared EC2. This is not a public
 production API or a Web/Android cutover. No storage of users, routes, or travel
 history. SQLite is the read-only local GeoNames reference database only.
-Caching, enforceable provider budgets and public access controls are P07.
+P07 adds bounded forecast caching, local aggregate provider budgets and private-pilot rate limits. See [P07 safeguards](P07_SAFEGUARDS.md); public access protections and real acceptance remain outstanding.
 Production client connection and live provider acceptance are P08/P09.
 
 ## Endpoints
@@ -86,18 +86,16 @@ repository requirements and run `python -m unittest -v`.
   memory limits, not a distance limit. Complex long routes may exceed the cap;
   fail explicitly instead of truncating geometry. Verify real long-route
   response sizes and temporary allocation peaks on EC2 before activation.
-- No redirects on vendor requests; bounded connect/read timeouts, but a full
-  request wall-clock deadline, global upstream limits and budget accounting
-  are P07 work. No access logs for local pilot, no public API docs, no wildcard
+- No redirects on vendor requests; bounded connect/read timeouts, but best-effort deadlines and durable local budget accounting are now covered in [P07 safeguards](P07_SAFEGUARDS.md). Strict end-to-end hard termination is not guaranteed. No access logs for local pilot, no public API docs, no wildcard
   CORS. CORS is not authentication.
 - Never send precise device location through the gateway: the existing
   client-side consent/reverse-geocoding flow resolves a city first. The API
   accepts selected city centres and sampled route coordinates, not raw
   device telemetry. This is a client integration constraint, not a geographic
   verification feature.
-- Public Web/Android must never contain the private pilot token. Design public
-  API protections, request rate and daily/monthly quota budgets before
-  switching the app to the gateway. Public production endpoint remains off.
+- Public Web/Android must never contain the private pilot token. Verify P07 limits against vendor accounts and implement public API protections before switching the app to the gateway. Public production endpoint remains off.
 - One worker on loopback, with external network traffic measured during
   acceptance. HTTPS reverse proxy and stable domain are a later deployment
   step; do not use the development server exposed on 0.0.0.0.
+
+For live provider configuration, initialize the P07 quota ledger and set explicit provider limits first. Running the all-disabled local smoke does not require the ledger.
