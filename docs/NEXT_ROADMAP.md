@@ -99,3 +99,12 @@ Status: offline candidate implemented and tested; real extract import and gatewa
 - Streaming, bounded disk build with atomic replacement, read-only search, Unicode aliases, country filter and preserved IANA timezones. Smaller settlements may be absent from this extract.
 - 14 new fixture tests and synthetic 185,000-city/740,000-alias performance pilot. No production deployment or real dataset benchmark yet.
 - Next P06: shared gateway with validation and explicit provider selection; P07: cache, concurrency and quota controls before public access.
+
+## P06 — Stateless FastAPI gateway pilot
+
+Status: implemented and offline-tested; local Uvicorn health smoke passed. See [gateway pilot](GATEWAY_PILOT.md). No EC2 installation, external credentials, public routing or client cutover yet.
+
+- Separate lightweight gateway dependencies, one worker on loopback, private operator token; no user or route storage, provider selection explicit and disabled by default.
+- Versioned capabilities, local GeoNames, TomTom alternatives with ETA metadata, weather reports with batching. WeatherAPI three-day maximum is explicit, never a silent downgrade. Open-Meteo development adapter preserves seven days only for explicitly opted-in noncommercial testing.
+- Validated bounded inputs, one concurrent operation, bounded vendor response bytes, sanitized errors and no automatic fallback. 23 new offline API tests; 81 Python plus 23 JS unit tests passed.
+- P07: shared cache, request coalescing, rate limits, wall-clock deadlines, provider quotas and budget safeguards; P08: real provider acceptance plus shared client adapter; P09: EC2 deployment and stable HTTPS domain.
