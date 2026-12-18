@@ -96,6 +96,7 @@ See [reliability analysis and test matrix](docs/reliability.md). The browser tes
 | `index.html` + `demo.js` | Shared Web/Android trip planner and forecast/ETA matching |
 | `providers.js` | Replaceable geocoding, routing and hourly-weather adapters |
 | `server/providers/weatherapi.py` | Server-only WeatherAPI evaluation adapter (not active in either app) |
+| `server/providers/tomtom.py` | Server-only TomTom Orbis routing adapter (offline tested; inactive) |
 
 To run the static demo, install the Node dependencies with `npm install` (which packages MapLibre into `vendor/`), then serve the static frontend via `python -m http.server 8765`. For deployment, copy only `index.html`, `demo.js`, `providers.js`, `dashboard.js`, `style.css`, `privacy.html` and `vendor/` into the public directory. GitHub Actions performs this packaging for Pages and Android. Pull requests run checks only.
 

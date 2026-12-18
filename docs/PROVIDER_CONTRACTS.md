@@ -23,3 +23,6 @@ No gateway is deployed by this step. No paid services are activated.
 ## Server-side evaluation adapters
 
 `server/providers/weatherapi.py` is an offline-tested Python candidate for the future gateway. Its `forecast(points, days=3)` returns a list of canonical reports in input order (including duplicates); the gateway can associate that list with the requested positions and the Web/Android adapter can build its Map. It does not import or alter the static frontend. See [WeatherAPI evaluation](WEATHERAPI_EVALUATION.md) for limitations, error codes, coverage checks and live-test gates.
+
+
+`server/providers/tomtom.py` implements `alternatives(places, depart=None, max_alternatives=2, traffic="live")`, returning the same route objects as the P02 frontend (metres, seconds, [lon, lat] geometry, cumulative ETA checkpoints). Each checkpoint includes `etaInterpolated` and `pathIndex`; each route includes `etaMethod` and `maxProgressGapSeconds`. The latter reflects the largest gap between accepted provider/leg anchors. Preserve these metadata in the future gateway and distinguish estimates from direct provider progress. Temporal departure comparisons must re-route or clearly disclose when they reuse one route's durations. See [TomTom evaluation](TOMTOM_EVALUATION.md).
