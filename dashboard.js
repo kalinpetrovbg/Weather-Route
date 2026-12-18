@@ -279,13 +279,19 @@ export default function render({ parentElement, data: d, setTriggerValue, geocod
   const locate = $("#locate");
   const locationStatus = $("#location-status");
   let autoCancelled = false;
-  const invitation = document.createElement("div");
-  invitation.hidden = true;
-  invitation.style.cssText = "padding:12px;margin:12px 0;border:1px solid #426477;border-radius:12px;background:#142333";
+  const invitation = document.createElement("dialog");
+  invitation.setAttribute("aria-label", "Personalize WeatherRoute");
+  invitation.style.cssText = "padding:24px;margin:auto;position:fixed;inset:0;width:min(380px,calc(100% - 32px));box-sizing:border-box;border:1px solid #426477;border-radius:18px;background:#142333;color:#eef6ff;z-index:10000;box-shadow:0 20px 70px #0008";
   invitation.innerHTML = '<p>Personalize WeatherRoute with your current location.</p><button type="button">Use my location</button> <button type="button">Not now</button>';
+  invitation.children[1].style.cssText = "background:#51e5d1;color:#102333;padding:12px 18px;border-radius:10px;font-weight:700";
+  invitation.children[2].style.cssText = "padding:12px 18px";
+  const modalStyle = document.createElement("style");
+  modalStyle.textContent = "dialog::backdrop{background:rgba(5,10,20,.55)}";
+  invitation.append(modalStyle);
   locationStatus.after(invitation);
+  invitation.addEventListener("cancel", e => { e.preventDefault(); dismissInvitation(); });
   function dismissInvitation() {
-    invitation.hidden = true;
+    if (invitation.open) invitation.close();
     try { localStorage.setItem("wr-location-intro", "seen"); } catch {}
   }
   function cancelAutomatic() { autoCancelled = true; dismissInvitation(); }
@@ -334,7 +340,8 @@ export default function render({ parentElement, data: d, setTriggerValue, geocod
         Number.isFinite(p.latitude) && Math.abs(p.latitude)<=90 &&
         Number.isFinite(p.longitude) && Math.abs(p.longitude)<=180 &&
         (!p.country_code || p.country_code===country));
-      const nearest = candidates.sort((a,b)=>distance(a)-distance(b))[0];
+      const exact = candidates.filter(p => p.name.trim().toLowerCase() === city.trim().toLowerCase() && distance(p)<=100);
+      const nearest = (exact.length ? exact : candidates).sort((a,b)=>distance(a)-distance(b))[0];
       if (!nearest || distance(nearest)>100) throw Error("location");
       if (!locate.isConnected || (automatic && autoCancelled) || input.value!==initial || select.value!==initialChoice) return;
       const label = [...new Set([nearest.name,nearest.admin1,nearest.country].filter(Boolean))].join(", ") +
@@ -348,7 +355,7 @@ export default function render({ parentElement, data: d, setTriggerValue, geocod
         if (destination) {
           destination.value = "";
           form.elements.namedItem("destinationChoice").replaceChildren();
-          setTriggerValue("submit", {...paramsFor(false, false), destination: "", destinationChoice: "", alt: 0});
+          setTriggerValue("submit", {...paramsFor(false, false), destination: "", destinationChoice: "", alt: 0, focusDestination: true});
         } else send(true);
       } else {
         locationStatus.textContent = d.city ? "City selected. Tap Forecast." : "Starting city selected. Tap Show route.";
@@ -365,7 +372,7 @@ export default function render({ parentElement, data: d, setTriggerValue, geocod
   let introSeen = false;
   try { introSeen = localStorage.getItem("wr-location-intro") === "seen"; } catch {}
   if (d.autoLocate && !d.error && rows.length && !introSeen) setTimeout(() => {
-    if (invitation.isConnected && !autoCancelled) invitation.hidden = false;
+    if (invitation.isConnected && !autoCancelled) invitation.showModal();
   }, 8000);
   function paramsFor(city, swap) {
     const params = {
@@ -448,7 +455,7 @@ export default function render({ parentElement, data: d, setTriggerValue, geocod
   root
     .querySelectorAll(".picker select")
     .forEach((s) => (s.onchange = () => send()));
-  if (!d.city && !d.destination) {
+  if (!d.city && !d.destination && !rows.length) {
     $("#result").textContent = "Enter a destination to see weather along your route.";
     return;
   }
@@ -466,7 +473,10 @@ export default function render({ parentElement, data: d, setTriggerValue, geocod
     $("#result").append(" ", retry);
     return;
   }
-  if (!d.city) {
+  if (d.example) {
+    $("#options").textContent = "Example route · Enter a destination to see weather along your route.";
+    if (d.focusDestination) form.elements.namedItem("destination").focus();
+  } else if (!d.city) {
     const options = $("#options");
     if (d.expired)
       options.textContent = t(
