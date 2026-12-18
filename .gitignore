@@ -17,3 +17,5 @@ vendor/
 *.sqlite-shm
 *.sqlite-journal
 weatherroute-data/
+
+.venv-gateway/
