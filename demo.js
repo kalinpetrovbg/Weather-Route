@@ -1,39 +1,17 @@
 // Static deployment adapter. Uses the same dashboard and URL contract as Streamlit.
 import render from "./dashboard.js";
-const cache = new Map();
+import { createProviders, clearProviderCache, forecastFields as keys } from "./providers.js";
+// Backwards-compatible exports for existing tests and consumers.
+export { get, routePoints, validateForecast } from "./providers.js";
+const providers = createProviders();
 const now = () => Math.floor(Date.now() / 1000);
-export async function get(url, params, ttl = 900, transport = fetch) {
-  const key = url + "?" + new URLSearchParams(params);
-  if (cache.get(key)?.until > now()) return cache.get(key).value;
-  let res;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      res = await transport(key, { signal: AbortSignal.timeout(10000) });
-    } catch (error) {
-      if (attempt === 1) throw Error("unavailable", { cause: error });
-      continue;
-    }
-    if (res.ok) break;
-    if (res.status === 429) throw Error("rate");
-    if (attempt === 1 || ![502, 503, 504].includes(res.status))
-      throw Error("unavailable");
-  }
-  const value = await res.json().catch(() => { throw Error("data"); });
-  if (cache.size >= 50) cache.delete(cache.keys().next().value);
-  cache.set(key, { value, until: now() + ttl });
-  return value;
-}
-async function resolve(d, key) {
+async function resolve(d, key, services) {
   const name = d[key].trim();
   if (name.length < 2) throw Error("city");
-  const { results = [] } = await get(
-    "https://geocoding-api.open-meteo.com/v1/search",
-    { name, count: d[key + "Choice"] ? 100 : 8, language: /[А-я]/.test(name) ? "bg" : "en" },
-    86400,
-  );
-  const places = results.filter((p) => p.timezone && typeof p.name === "string" &&
-    Number.isFinite(p.latitude) && Math.abs(p.latitude) <= 90 &&
-    Number.isFinite(p.longitude) && Math.abs(p.longitude) <= 180);
+  const places = await services.geocoding.search(name, {
+    count: d[key + "Choice"] ? 100 : 8,
+    language: /[А-я]/.test(name) ? "bg" : "en",
+  });
   if (!places.length) throw Error("city");
   const labels = places.map(
     (p) =>
@@ -54,92 +32,6 @@ async function resolve(d, key) {
   d[key + "Choice"] = labels[idx];
   const p = places[idx];
   return { pos: [p.longitude, p.latitude], name: p.name, zone: p.timezone };
-}
-export function routePoints(route, places) {
-  const geometry = route.geometry?.coordinates;
-  if (!Array.isArray(geometry) || route.legs?.length !== places.length - 1 ||
-      geometry.some(p => !Array.isArray(p) || p.length !== 2 ||
-        !p.every(Number.isFinite) || Math.abs(p[0]) > 180 || Math.abs(p[1]) > 90))
-    throw Error("route");
-  let offset = 0,
-    elapsed = 0,
-    dist = 0;
-  const points = [];
-  route.legs.forEach((leg, j) => {
-    const a = leg.annotation,
-      count = Math.min(9, Math.ceil(leg.duration / 2700));
-    if (!count || !Number.isFinite(leg.duration) || leg.duration <= 0 ||
-        !Number.isFinite(leg.distance) || leg.distance <= 0 ||
-        !Array.isArray(a?.duration) || !Array.isArray(a?.distance) ||
-        a.duration.length !== a.distance.length || !a.duration.length ||
-        offset + a.duration.length >= geometry.length ||
-        [...a.duration, ...a.distance].some(v => !Number.isFinite(v) || v < 0))
-      throw Error("route");
-    let t = 0,
-      m = 0,
-      next = 1;
-    const total = a.duration.reduce((acc, x) => acc + x, 0);
-    if (total <= 0) throw Error("route");
-    function point(i, name) {
-      points.push({
-        pos: route.geometry.coordinates[offset + i],
-        name: name || "км " + Math.round((dist + m) / 1000),
-        elapsed: Math.round(elapsed + (t / total) * leg.duration),
-      });
-    }
-    if (!j) point(0, places[0].name);
-    a.duration.forEach((v, i) => {
-      t += v;
-      m += a.distance[i];
-      if (i === a.duration.length - 1) point(i + 1, places[j + 1].name);
-      else if (next < count && t >= (total * next) / count) {
-        point(i + 1);
-        next = Math.floor((t * count) / total) + 1;
-      }
-    });
-    elapsed += leg.duration;
-    dist += leg.distance;
-    offset += a.duration.length;
-  });
-  if (offset !== geometry.length - 1 || !points.length) throw Error("route");
-  return points;
-}
-const keys = [
-  "temperature_2m",
-  "apparent_temperature",
-  "relative_humidity_2m",
-  "precipitation_probability",
-  "wind_speed_10m",
-  "weather_code",
-  "precipitation",
-  "wind_gusts_10m",
-  "visibility",
-  "snowfall",
-];
-async function forecasts(points) {
-  const unique = [
-    ...new Map(points.map((p) => [String(p.pos), p.pos])).values(),
-  ];
-  const out = new Map();
-  for (let n = 0; n < unique.length; n += 10) {
-    const batch = unique.slice(n, n + 10);
-    const result = await get("https://api.open-meteo.com/v1/forecast", {
-      latitude: batch.map((p) => p[1]),
-      longitude: batch.map((p) => p[0]),
-      hourly: keys,
-      temperature_unit: "celsius",
-      wind_speed_unit: "kmh",
-      precipitation_unit: "mm",
-      forecast_days: 7,
-      timeformat: "unixtime",
-      timezone: "auto",
-    });
-    const series = Array.isArray(result) ? result : [result];
-    if (series.length !== batch.length) throw Error("data");
-    series.forEach(validateForecast);
-    batch.forEach((pos, i) => out.set(String(pos), series[i]));
-  }
-  return out;
 }
 const formats = new Map();
 function clock(t, zone) {
@@ -173,16 +65,6 @@ export function condition(c) {
   if ([71, 73, 75, 77, 85, 86].includes(c)) return "Сняг";
   if ([95, 96, 99].includes(c)) return "Буря";
   return "—";
-}
-export function validateForecast(report) {
-  const h = report?.hourly;
-  if (!Array.isArray(h?.time) || !h.time.length ||
-      h.time.some((v, i) => !Number.isFinite(v) || (i > 0 && v <= h.time[i - 1])) ||
-      keys.some(k => !Array.isArray(h[k]) || h[k].length !== h.time.length ||
-        h[k].some(v => v !== null && !Number.isFinite(v))))
-    throw Error("data");
-  try { clock(h.time[0], report.timezone); } catch { throw Error("data"); }
-  if (typeof report.timezone !== "string" || !report.timezone) throw Error("data");
 }
 // Match Python: nearest integer, half-degree ties away from zero.
 export function roundTemperature(value) {
@@ -218,8 +100,8 @@ export function reading(report, stamp) {
     weatherCode: code, rawTemperature: temp, precipitation, windGusts, visibility, snowfall,
   };
 }
-async function plan(d) {
-  const origin = await resolve(d, "origin");
+export async function plan(d, services = providers) {
+  const origin = await resolve(d, "origin", services);
   const start = now(),
     first = Math.ceil(start / 1800) * 1800;
   d.zone = origin.zone;
@@ -228,7 +110,7 @@ async function plan(d) {
     clock(first + i * 1800, d.zone),
   ]);
   if (d.city) {
-    const report = (await forecasts([origin])).get(String(origin.pos));
+    const report = (await services.weather.hourly([origin])).get(String(origin.pos));
     d.rows = report.hourly.time
       .filter((t) => t > start - 3600 && t <= start + 119 * 3600)
       .map((t) => ({ ...reading(report, t), name: origin.name }));
@@ -236,25 +118,14 @@ async function plan(d) {
     return;
   }
   const stops = await Promise.all(
-    ["via1", "via2"].filter((k) => d[k].trim()).map((k) => resolve(d, k)),
+    ["via1", "via2"].filter((k) => d[k].trim()).map((k) => resolve(d, k, services)),
   );
-  const places = [origin, ...stops, await resolve(d, "destination")];
-  const coords = places.map((p) => String(p.pos));
-  if (coords.some((c, i) => c === coords[i - 1])) throw Error("same");
-  const { routes } = await get(
-    "https://router.project-osrm.org/route/v1/driving/" + coords.join(";"),
-    {
-      overview: "full",
-      geometries: "geojson",
-      annotations: "duration,distance",
-      radiuses: places.map(() => "5000").join(";"),
-      alternatives: true,
-    },
-    3600,
-  );
+  const places = [origin, ...stops, await resolve(d, "destination", services)];
+  if (places.some((p, i) => i > 0 && String(p.pos) === String(places[i-1].pos))) throw Error("same");
+  const routes = await services.routing.alternatives(places);
   if (!routes?.length) throw Error("route");
-  const list = routes.slice(0, 3).map((r) => routePoints(r, places));
-  const reports = await forecasts(list.flat());
+  const list = routes.map(route => route.points);
+  const reports = await services.weather.hourly(list.flat());
   if (d.depart && (d.depart < start || d.depart >= first + 432000)) {
     d.expired = true;
     d.depart = 0;
@@ -278,7 +149,7 @@ async function plan(d) {
   const route = routes[d.alt],
     minutes = Math.round(route.duration / 60);
   d.rows = sample(list[d.alt], 0);
-  d.path = route.geometry.coordinates;
+  d.path = route.path;
   d.distance = (route.distance / 1000).toFixed(1);
   d.duration =
     Math.floor(minutes / 60) +
@@ -297,7 +168,7 @@ async function plan(d) {
 let cleanup,
   request = 0;
 async function show(params) {
-  if (params.refresh) cache.clear();
+  if (params.refresh) clearProviderCache();
   const sequence = ++request;
   const d = {
     lang: "en",
@@ -340,6 +211,7 @@ async function show(params) {
   cleanup = render({
     parentElement: document,
     data: d,
+    geocoder: providers.geocoding,
     setTriggerValue: (_, p) => show(p),
   });
 }

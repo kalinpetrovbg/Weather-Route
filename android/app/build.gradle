@@ -13,8 +13,8 @@ android {
         applicationId 'io.github.kalinpetrovbg.weatherroute'
         minSdk 26
         targetSdk 36
-        versionCode 18
-        versionName '1.0.17'
+        versionCode 19
+        versionName '1.0.18'
     }
     signingConfigs {
         if (System.getenv('WR_STORE')) {
@@ -36,7 +36,7 @@ android {
 }
 
 tasks.register('copyWeather', Sync) {
-    from('../..') { include 'index.html', 'demo.js', 'dashboard.js', 'style.css', 'privacy.html' }
+    from('../..') { include 'index.html', 'demo.js', 'providers.js', 'dashboard.js', 'style.css', 'privacy.html', 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'vendor/maplibre-LICENSE.txt' }
     filesMatching('index.html') {
         filter { line -> line.replace('<script type="module" src="./demo.js">',
             '<script type="module" src="./mobile.js"></script><script type="module" src="./demo.js">') }

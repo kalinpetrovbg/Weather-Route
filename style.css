@@ -953,3 +953,13 @@ summary {
   .forecast-day-grid .stop .art {width:39px;}
   .forecast-day-grid .stop div {font-size:18px;gap:4px;}
 }
+
+/* OpenFreeMap vector basemap and independently interactive forecast overlay. */
+.vector-basemap,.route-overlay {position:absolute;inset:0;}
+.vector-basemap .maplibregl-canvas {filter:brightness(.63) saturate(.72);}
+.route-overlay {pointer-events:none;z-index:2;}
+.route-overlay .pin {pointer-events:auto;}
+#map .tools,#map .credits,#map-status {z-index:3;}
+#map .credits {max-width:calc(100% - 8px);line-height:1.35;text-align:right;}
+#map-status {position:absolute;top:8px;left:8px;background:#081323e8;color:#e3edf8;padding:5px 8px;border-radius:6px;font-size:12px;pointer-events:none;}
+#map-status[hidden],#map .credits[hidden],.vector-basemap[hidden] {display:none;}

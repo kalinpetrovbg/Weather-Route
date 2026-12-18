@@ -54,3 +54,28 @@ TomTom Orbis Routing API is the preferred hosted routing candidate for evaluatio
 - Status: candidate selected for PoC; no live API tests, production switch or paid subscription yet.
 
 References: https://docs.tomtom.com/pricing ; https://docs.tomtom.com/routing-api/documentation/tomtom-orbis-maps/v3/product-information/introduction ; https://docs.tomtom.com/routing-api/documentation/tomtom-orbis-maps/v3/calculate-route
+
+## P01 — map migration pilot
+
+OpenFreeMap + MapLibre replaces direct public OSM raster requests in the static Web/Android candidate. MapLibre is packaged locally at build time; a labelled schematic preserves route interactions when WebGL is unavailable. Integration is on a review branch. The P01 commit passed GitHub Actions Python, Node and mocked browser tests; live tile and native Android testing remain outstanding. No API credentials, EC2 access or paid subscription needed for this step. Weather, routing (OSRM until TomTom tests pass), and geocoding are unchanged.
+
+
+## P02 — shared Web/Android provider boundary
+
+Status: implemented on the review branch; combined P01/P02 GitHub Actions run 50259837342 passed. Native Android and live-map tests remain outstanding. See [provider contracts](PROVIDER_CONTRACTS.md).
+
+- Separate geocoding, route alternatives with geometry and cumulative ETA, and hourly forecast adapters from the trip planner.
+- Route, City, autocomplete and location city matching use the same geocoding contract in Web/Android. BigDataCloud remains a direct client-side reverse-geocoder.
+- Preserve the existing development endpoints and forecast horizon until replacement providers pass their acceptance criteria. No new external service is activated.
+- Add packaged module to Pages and Android; test independently replaceable providers, long route alternatives, forecast validation/batching, and existing browser flows.
+
+Next: TomTom Orbis routing (P04), GeoNames-based geocoding (P05), FastAPI gateway (P06), caching/rate limits (P07), acceptance tests (P08), AWS deployment (P09). Live credentials, current commercial usage terms, and cloud capacity are separate release gates.
+
+## P03 — WeatherAPI evaluation adapter
+
+Status: server-only evaluation adapter implemented on the review branch. Offline Python tests and existing JavaScript unit tests pass; live account and combined CI verification are separate gates.
+
+- [WeatherAPI integration notes](WEATHERAPI_EVALUATION.md) — a normalized hourly report with weather, timestamp and timezone, missing data and risk-field handling, bounded requests and sanitized errors.
+- Free account limit (verified 18 Dec 2026): 100,000 calls per month and three forecast calendar days; not equivalent to the current five-day experience. Each unique weather point spends one call in this pilot. Do not enable this provider in production or pay for a plan without approval.
+- A server environment variable supplies the key when a real evaluation is requested; no key is needed for offline tests. No AWS resources or paid services provisioned.
+- Keep the existing provider active. Before switching, test the free-plan response after any trial, coverage and field availability, build the shared gateway and quota safeguards, and require explicit approval for any loss of forecast coverage.

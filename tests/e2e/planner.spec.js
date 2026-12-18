@@ -32,7 +32,7 @@ test.beforeEach(async({page})=>{
     const report={timezone:"Europe/Sofia",hourly};
     await r.fulfill({json:n===1?report:Array.from({length:n},()=>report)});
   });
-  await page.route("https://tile.openstreetmap.org/**",r=>r.fulfill({status:200,contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=","base64")}));
+  await page.route("https://tiles.openfreemap.org/**",r=>r.fulfill({json:{version:8,sources:{},layers:[{id:"background",type:"background",paint:{"background-color":"#24344a"}}]}}));
 });
 const open = page=>page.goto("/?lang=en&origin=Sofia&destination=Burgas");
 test("default route is Rome to Munich if location is denied",async({page})=>{
@@ -432,4 +432,13 @@ test("desktop trip metrics are prominent and stay responsive",async({page})=>{
   await page.locator("#days").selectOption("3");
   await expect(groups).toHaveCount(3);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+});
+
+ test("route schematic remains usable when MapLibre is unavailable",async({page})=>{
+  await page.route("**/vendor/maplibre-gl.js",r=>r.abort());
+  await open(page);
+  await expect(page.locator("#scene")).toHaveAttribute("data-map-engine","schematic");
+  await expect(page.locator("#map-status")).toContainText("route schematic");
+  await page.locator("#track .stop").last().click();
+  await expect(page.locator("#scene .pin").last()).toHaveAttribute("aria-pressed","true");
 });

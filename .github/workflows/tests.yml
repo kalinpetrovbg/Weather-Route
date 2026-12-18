@@ -16,9 +16,10 @@ jobs:
           node-version: '24'
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest -v
-      - run: python -m compileall -q main.py backend.py
+      - run: python -m compileall -q main.py backend.py server
       - run: node --check dashboard.js
       - run: node --check demo.js
+      - run: node --check providers.js
       - run: node --check android/app/src/main/assets/mobile.js
       - run: npm install --no-audit --no-fund
       - run: npm test
@@ -66,7 +67,9 @@ jobs:
       - name: Prepare static site
         run: |
           mkdir _site
-          cp index.html demo.js dashboard.js style.css privacy.html _site/
+          npm install --no-audit --no-fund
+          cp index.html demo.js providers.js dashboard.js style.css privacy.html _site/
+          cp -r vendor _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
@@ -99,3 +102,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Refresh README screenshots from tested UI"
           git push origin HEAD:main
+
