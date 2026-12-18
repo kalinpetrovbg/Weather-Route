@@ -23,7 +23,7 @@ public final class MainActivity extends Activity {
     private static final String LOCAL = "appassets.androidplatform.net";
     private static final String PUBLIC = "https://kalinpetrovbg.github.io/Weather-Route/";
     private static final List<String> ASSETS = Arrays.asList(
-        "/index.html", "/demo.js", "/dashboard.js", "/style.css", "/privacy.html", "/mobile.js", "/vendor/maplibre-gl.js", "/vendor/maplibre-gl.css");
+        "/index.html", "/demo.js", "/providers.js", "/dashboard.js", "/style.css", "/privacy.html", "/mobile.js", "/vendor/maplibre-gl.js", "/vendor/maplibre-gl.css");
     private static final List<String> SERVICES = Arrays.asList(
         "api.open-meteo.com", "geocoding-api.open-meteo.com",
         "router.project-osrm.org", "tiles.openfreemap.org", "api.bigdatacloud.net");

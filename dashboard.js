@@ -32,7 +32,19 @@ export function drivingRisk(row) {
   return { level, color: colors[level], label: labels[level], reasons: [...new Set(issues.sort((a,b) => b.level-a.level).map(i => i.reason))], incomplete };
 }
 
-export default function render({ parentElement, data: d, setTriggerValue }) {
+// Streamlit's inline component does not import the static provider module.
+const legacyGeocoder = {
+  async search(name, {count, language, countryCode, signal} = {}) {
+    const params = {name, count, language};
+    if (countryCode) params.countryCode = countryCode;
+    const response = await fetch("https://geocoding-api.open-meteo.com/v1/search?" +
+      new URLSearchParams(params), {signal: signal || AbortSignal.timeout(10000), credentials: "omit"});
+    if (!response.ok) throw Error("location");
+    const data = await response.json();
+    return Array.isArray(data.results) ? data.results : [];
+  },
+};
+export default function render({ parentElement, data: d, setTriggerValue, geocoder = legacyGeocoder }) {
   const root = parentElement.querySelector("#weather");
   const $ = (sel) => root.querySelector(sel);
   const esc = (value) =>
@@ -230,14 +242,9 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
           let list = suggestionsCache.get(cacheKey);
           if (!list) {
             controller = new AbortController();
-            const url = "https://geocoding-api.open-meteo.com/v1/search?" +
-              new URLSearchParams({ name: query, count: 8, language });
-            const response = await fetch(url, { signal: AbortSignal.any([
-              controller.signal, AbortSignal.timeout(6000)
-            ]) });
-            if (!response.ok) return;
-            const data = await response.json();
-            list = (data.results || []).filter(p => p.timezone &&
+            const results = await geocoder.search(query, {count: 8, language,
+              signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6000)])});
+            list = results.filter(p => p.timezone &&
               typeof p.name === "string" && Number.isFinite(p.latitude) &&
               Number.isFinite(p.longitude)).map(p => {
               const region = [...new Set([p.admin1, p.country].filter(Boolean))]
@@ -305,12 +312,8 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
       const country = typeof place.countryCode === "string" && /^[A-Z]{2}$/.test(place.countryCode)
         ? place.countryCode : "";
       if (!city || !country) throw Error("location");
-      const geo = await fetch("https://geocoding-api.open-meteo.com/v1/search?" +
-        new URLSearchParams({name:city,count:100,language:"en",countryCode:country}), {
-          signal: AbortSignal.timeout(10000), credentials:"omit"
-        });
-      if (!geo.ok) throw Error("location");
-      const {results=[]} = await geo.json();
+      const results = await geocoder.search(city, {count: 100, language: "en",
+        countryCode: country, signal: AbortSignal.timeout(10000)});
       const distance = p => {
         const rad = Math.PI / 180;
         const h = Math.sin((p.latitude-latitude)*rad/2)**2 +
@@ -643,8 +646,13 @@ export default function render({ parentElement, data: d, setTriggerValue }) {
     (1 - Math.asinh(Math.tan(Math.min(85, Math.max(-85, lat)) * Math.PI / 180)) / Math.PI) / 2,
   ];
   const path = d.path.map(project);
-  const left = Math.min(...path.map(p => p[0])), right = Math.max(...path.map(p => p[0]));
-  const top = Math.min(...path.map(p => p[1])), bottom = Math.max(...path.map(p => p[1]));
+  // Long routes can contain hundreds of thousands of vertices. Avoid passing
+  // all of them as function arguments (which can overflow the JS stack).
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+  for (const [x, y] of path) {
+    left = Math.min(left, x); right = Math.max(right, x);
+    top = Math.min(top, y); bottom = Math.max(bottom, y);
+  }
   let map = null, zoom = 0, dx = 0, dy = 0, frame = 0, stopped = false;
   function paint(screen) {
     overlay.innerHTML =

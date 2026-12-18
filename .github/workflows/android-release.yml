@@ -6,6 +6,7 @@ on:
       - 'android/**'
       - 'index.html'
       - 'demo.js'
+      - 'providers.js'
       - 'dashboard.js'
       - 'style.css'
       - 'privacy.html'

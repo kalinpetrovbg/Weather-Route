@@ -93,9 +93,12 @@ See [reliability analysis and test matrix](docs/reliability.md). The browser tes
 | `backend.py` | Geocoding, road geometry, cumulative travel time, hourly forecast matching |
 | `main.py` | Streamlit, input validation, in-memory caching and route comparison |
 | `dashboard.js` + `style.css` | Shared responsive map, hourly weather cards, English controls and share links |
-| `index.html` + `demo.js` | Static browser deployment that queries the providers directly |
+| `index.html` + `demo.js` | Shared Web/Android trip planner and forecast/ETA matching |
+| `providers.js` | Replaceable geocoding, routing and hourly-weather adapters |
 
-To run the static demo, serve **only** the four frontend files and privacy.html in a clean directory with a local HTTP server. After tests pass on a push to `main`, GitHub Actions publishes `index.html`, `demo.js`, `dashboard.js`, `style.css` and `privacy.html` to GitHub Pages. Pull requests run checks only.
+To run the static demo, install the Node dependencies with `npm install` (which packages MapLibre into `vendor/`), then serve the static frontend via `python -m http.server 8765`. For deployment, copy only `index.html`, `demo.js`, `providers.js`, `dashboard.js`, `style.css`, `privacy.html` and `vendor/` into the public directory. GitHub Actions performs this packaging for Pages and Android. Pull requests run checks only.
+
+The Web and Android planner use identical provider contracts. The defaults remain Open-Meteo geocoding/weather and OSRM routing. Credentialed providers will be accessed through a future server-side gateway, never directly using API keys embedded in the application. See [provider contracts](docs/PROVIDER_CONTRACTS.md). The legacy Streamlit entry point still uses its existing Python services.
 
 OSRM supplies per-segment durations. The app samples each leg about every 45 minutes, up to 10 points per leg, keeping each waypoint once. It matches arrival timestamps to the nearest forecast hour, then displays times in the device time zone, with local point time in the selected details when different. The highest precipitation probability is a maximum across samples, not the probability of rain anywhere on the trip. Map pins and route forecast cards instead show a weather hazard advisory based on WMO weather codes, hourly precipitation and snowfall, wind and gusts, visibility and unrounded temperature. High precipitation probability alone does not raise the advisory. Green means no significant hazard forecast, yellow caution, orange high risk, red severe risk, grey incomplete data. The selected point explains the reasons. Thresholds are application heuristics, not official warnings or guarantees of safe road conditions; check local warnings and road reports. Departure comparison still displays peak precipitation probability separately, in neutral text.
 

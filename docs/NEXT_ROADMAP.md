@@ -57,4 +57,16 @@ References: https://docs.tomtom.com/pricing ; https://docs.tomtom.com/routing-ap
 
 ## P01 — map migration pilot
 
-OpenFreeMap + MapLibre replaces direct public OSM raster requests in the static Web/Android candidate. MapLibre is packaged locally at build time; a labelled schematic preserves route interactions when WebGL is unavailable. Integration is on a review branch pending CI and live device testing. No API credentials, EC2 access or paid subscription needed for this step. Weather, routing (OSRM until TomTom tests pass), and geocoding are unchanged.
+OpenFreeMap + MapLibre replaces direct public OSM raster requests in the static Web/Android candidate. MapLibre is packaged locally at build time; a labelled schematic preserves route interactions when WebGL is unavailable. Integration is on a review branch. The P01 commit passed GitHub Actions Python, Node and mocked browser tests; live tile and native Android testing remain outstanding. No API credentials, EC2 access or paid subscription needed for this step. Weather, routing (OSRM until TomTom tests pass), and geocoding are unchanged.
+
+
+## P02 — shared Web/Android provider boundary
+
+Status: implemented on the review branch; awaiting CI on the combined changes. See [provider contracts](PROVIDER_CONTRACTS.md).
+
+- Separate geocoding, route alternatives with geometry and cumulative ETA, and hourly forecast adapters from the trip planner.
+- Route, City, autocomplete and location city matching use the same geocoding contract in Web/Android. BigDataCloud remains a direct client-side reverse-geocoder.
+- Preserve the existing development endpoints and forecast horizon until replacement providers pass their acceptance criteria. No new external service is activated.
+- Add packaged module to Pages and Android; test independently replaceable providers, long route alternatives, forecast validation/batching, and existing browser flows.
+
+Next: WeatherAPI evaluation adapter (P03), TomTom Orbis routing (P04), GeoNames-based geocoding (P05), FastAPI gateway (P06), caching/rate limits (P07), acceptance tests (P08), AWS deployment (P09). Live credentials, current commercial usage terms, and cloud capacity are separate release gates.
