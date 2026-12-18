@@ -10,3 +10,10 @@ playwright-report/
 test-results/
 
 vendor/
+
+# Runtime GeoNames data / local provider databases
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+weatherroute-data/

@@ -115,3 +115,5 @@ Shared URLs include the selected locations and trip settings. Use the public dem
 
 The static Web and Android builds bundle MapLibre GL JS through `npm install` (generated `vendor/` assets). Run this before a local Android build. If WebGL or the renderer is unavailable, the route remains available as a labelled schematic without a basemap. The legacy Streamlit entry point uses that schematic unless MapLibre assets are separately integrated.
 
+
+For the lightweight, offline-tested local city search candidate and its import procedure, see [P05 GeoNames evaluation](docs/GEONAMES_EVALUATION.md). It is not yet activated in Web/Android.

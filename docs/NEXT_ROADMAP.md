@@ -1,6 +1,6 @@
 # WeatherRoute — Next Roadmap
 
-Status: Planned. No infrastructure changes have been deployed as part of this document.
+Status: EC2 inventory completed; provider candidates under development. No infrastructure changes have been deployed.
 
 ## Goal
 
@@ -40,7 +40,7 @@ Start with existing AWS EC2 infrastructure, evaluate self-hosted Open-Meteo and 
 - Stable API domain and reproducible deployment with documented migration/rollback.
 - No commitment to global self-hosting until resource and coverage tests pass.
 
-The priority is INFRA-01, followed by a small proof of concept. All tasks remain planned.
+INFRA-01 inventory: Amazon Linux 2023 x86_64, 2 vCPU/AVX2, 913 MiB RAM (299 MiB available), 8 GiB root volume (2.1 GiB free), 1 GiB swap, existing Nginx/PostgreSQL/LearniKal/MovieML and existing app listeners. Full self-hosted Open-Meteo and global OSRM deferred; avoid Docker/Redis on this shared instance initially. Use lightweight FastAPI, SQLite, one worker and loopback port 8003 subject to re-check. AWS billing/cost inspection remains outstanding. No servers or subscriptions provisioned.
 
 ## Hosted routing candidate — TomTom Orbis
 
@@ -90,3 +90,12 @@ Status: server-only candidate implemented and offline tested; live routing and a
 - Offline fixtures cover >900 km alternatives, a 5,500 km trip, large geometry, missing progress, waypoint order, duplicate geometry, credentials and error handling. These are not live routing results.
 - No new credentials, cloud resources, paid plan or top-up. OSRM remains active pending gateway, verified long-distance alternatives, provider terms and production budget/rate limits.
 - Explicit live probe can request one predefined journey at a time, consuming quota only when launched with the opt-in flag and a configured key.
+
+## P05 — GeoNames local geocoder
+
+Status: offline candidate implemented and tested; real extract import and gateway activation pending. See [GeoNames evaluation](GEONAMES_EVALUATION.md).
+
+- Local SQLite city and indexed alias tables built from GeoNames cities500, countryInfo and admin1CodesASCII extracts; no API account or calls. CC BY 4.0 attribution required.
+- Streaming, bounded disk build with atomic replacement, read-only search, Unicode aliases, country filter and preserved IANA timezones. Smaller settlements may be absent from this extract.
+- 14 new fixture tests and synthetic 185,000-city/740,000-alias performance pilot. No production deployment or real dataset benchmark yet.
+- Next P06: shared gateway with validation and explicit provider selection; P07: cache, concurrency and quota controls before public access.
