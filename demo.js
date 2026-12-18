@@ -191,7 +191,7 @@ async function show(params) {
     d.error = "Няма интернет. Включи връзката и натисни Обнови.";
     d.errorEN = "Offline. Reconnect and tap Refresh.";
   } else try {
-    await plan(d);
+    if (d.city || d.destination.trim()) await plan(d);
   } catch (e) {
     const errors = {
       city: ["Провери имената на градовете.", "Check the city names."],
@@ -210,6 +210,10 @@ async function show(params) {
     ];
   }
   if (sequence !== request) return;
+  if (!d.error && !d.autoLocate && !d.city) {
+    const saved = {origin:d.origin,destination:d.destination,via1:d.via1,via2:d.via2,originChoice:d.originChoice,destinationChoice:d.destinationChoice,via1Choice:d.via1Choice,via2Choice:d.via2Choice};
+    try { localStorage.setItem("wr-last-route", JSON.stringify(saved)); } catch {}
+  }
   cleanup?.();
   document.documentElement.lang = d.lang;
   cleanup = render({
@@ -223,6 +227,13 @@ if (typeof document !== "undefined") {
   const initial = Object.fromEntries(new URLSearchParams(location.search));
 
   const explicitTrip = ["origin","destination","via1","via2","originChoice","destinationChoice","via1Choice","via2Choice","depart","alt"].some(k => k in initial);
-  show({...initial, autoLocate: !explicitTrip});
+  let saved = null;
+  if (!explicitTrip) try {
+    const value = JSON.parse(localStorage.getItem("wr-last-route"));
+    if (value && typeof value.origin === "string" && typeof value.destination === "string") {
+      saved = Object.fromEntries(Object.entries(value).filter(([k,v]) => ["origin","destination","via1","via2","originChoice","destinationChoice","via1Choice","via2Choice"].includes(k) && typeof v === "string"));
+    }
+  } catch {}
+  show({...saved, ...initial, autoLocate: !explicitTrip && !saved});
 }
 

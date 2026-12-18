@@ -42,7 +42,7 @@ test("default route is Rome to Munich if location is denied",async({page})=>{
   await expect(page.locator('input[name="origin"]')).toHaveValue("Rome");
   await expect(page.locator('input[name="destination"]')).toHaveValue("Munich");
 });
-test("startup location automatically plans from detected city, in device time zone",async({page,context})=>{
+test("startup location waits for opt-in and clears demo destination",async({page,context})=>{
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({latitude:42.1,longitude:24.7});
   let reverseCalls=0;
@@ -51,11 +51,25 @@ test("startup location automatically plans from detected city, in device time zo
     await route.fulfill({json:{city:"Plovdiv",countryCode:"BG"}});
   });
   await page.goto("/");
-  await expect(page.locator("h1")).toHaveText("PlovdivMunich");
+  await expect(page.locator("h1")).toHaveText("RomeMunich");
+  const invite = page.getByText("Personalize WeatherRoute with your current location.");
+  await expect(invite).toBeHidden();
+  expect(reverseCalls).toBe(0);
+  await expect(invite).toBeVisible({timeout:15000});
+  expect(reverseCalls).toBe(0);
+  await page.getByRole("button",{name:"Use my location",exact:true}).click();
+  await expect(page.locator('input[name="destination"]')).toHaveValue("");
+  await expect(page.locator("#result")).toContainText("Enter a destination");
   await expect(page.locator('input[name="origin"]')).toHaveValue("Plovdiv");
   expect(reverseCalls).toBe(1);
   const zone=await page.evaluate(()=>Intl.DateTimeFormat().resolvedOptions().timeZone);
   await expect(page.locator(".user-timezone")).toContainText(zone);
+  await page.reload();
+  await expect(page.locator('input[name="origin"]')).toHaveValue("Plovdiv");
+  await expect(page.locator('input[name="destination"]')).toHaveValue("");
+  await page.locator('input[name="destination"]').fill("Munich");
+  await page.getByRole("button",{name:"Show route"}).click();
+  await expect(page.locator("h1")).toHaveText("PlovdivMunich");
   const first=page.locator('select[name="depart"] option').nth(1);
   const value=Number(await first.getAttribute("value"));
   const expected=await page.evaluate(stamp=>new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(stamp*1000)),value);

@@ -127,7 +127,7 @@ export default function render({ parentElement, data: d, setTriggerValue, geocod
     title,
     ico,
   ) => `<label class="field">${icon(ico)}<span>${title}
-    <input ${key.startsWith("via") ? "" : "required"} maxlength="80" minlength="2" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest-${key}" name="${key}" value="${esc(d[key])}">
+    <input ${key.startsWith("via") ? "" : "required"} maxlength="80" minlength="2" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest-${key}" name="${key}" ${key === "destination" ? 'placeholder="Enter destination"' : ""} value="${esc(d[key])}">
     <div class="suggestions" id="suggest-${key}" role="listbox" hidden></div></span>
     <div class="picker">${icon("down")}<select aria-label="${title} · ${t("населено място", "location")}" name="${key}Choice">
     ${(d[key + "List"] || []).map((s) => `<option ${s === d[key + "Choice"] ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></div></label>`;
@@ -279,8 +279,18 @@ export default function render({ parentElement, data: d, setTriggerValue, geocod
   const locate = $("#locate");
   const locationStatus = $("#location-status");
   let autoCancelled = false;
-  form.addEventListener("input", () => { autoCancelled = true; });
-  form.addEventListener("change", () => { autoCancelled = true; });
+  const invitation = document.createElement("div");
+  invitation.hidden = true;
+  invitation.style.cssText = "padding:12px;margin:12px 0;border:1px solid #426477;border-radius:12px;background:#142333";
+  invitation.innerHTML = '<p>Personalize WeatherRoute with your current location.</p><button type="button">Use my location</button> <button type="button">Not now</button>';
+  locationStatus.after(invitation);
+  function dismissInvitation() {
+    invitation.hidden = true;
+    try { localStorage.setItem("wr-location-intro", "seen"); } catch {}
+  }
+  function cancelAutomatic() { autoCancelled = true; dismissInvitation(); }
+  form.addEventListener("input", cancelAutomatic);
+  form.addEventListener("change", cancelAutomatic);
   async function locateCity(automatic = false) {
     const input = form.elements.namedItem("origin");
     const initial = input.value;
@@ -335,11 +345,11 @@ export default function render({ parentElement, data: d, setTriggerValue, geocod
       setSettings(false);
       if (automatic) {
         const destination = form.elements.namedItem("destination");
-        if (destination && destination.value.toLowerCase() === nearest.name.toLowerCase()) {
-          destination.value = "Rome";
+        if (destination) {
+          destination.value = "";
           form.elements.namedItem("destinationChoice").replaceChildren();
-        }
-        send(d.city);
+          setTriggerValue("submit", {...paramsFor(false, false), destination: "", destinationChoice: "", alt: 0});
+        } else send(true);
       } else {
         locationStatus.textContent = d.city ? "City selected. Tap Forecast." : "Starting city selected. Tap Show route.";
       }
@@ -350,7 +360,13 @@ export default function render({ parentElement, data: d, setTriggerValue, geocod
     } finally { if (locate.isConnected) { locate.disabled = false; locate.removeAttribute("aria-busy"); if (automatic && autoCancelled) locationStatus.textContent = ""; } }
   }
   locate.onclick = () => locateCity(false);
-  if (d.autoLocate) queueMicrotask(() => locateCity(true));
+  invitation.children[1].onclick = () => { dismissInvitation(); locateCity(true); };
+  invitation.children[2].onclick = dismissInvitation;
+  let introSeen = false;
+  try { introSeen = localStorage.getItem("wr-location-intro") === "seen"; } catch {}
+  if (d.autoLocate && !d.error && rows.length && !introSeen) setTimeout(() => {
+    if (invitation.isConnected && !autoCancelled) invitation.hidden = false;
+  }, 8000);
   function paramsFor(city, swap) {
     const params = {
       lang: "en",
@@ -387,7 +403,7 @@ export default function render({ parentElement, data: d, setTriggerValue, geocod
     return params;
   }
   function send(city = d.city, swap = false, alt = 0) {
-    autoCancelled = true;
+    cancelAutomatic();
     const params = { ...paramsFor(city, swap), alt };
     $(".primary").textContent = t("Зареждане…", "Loading…");
     setTriggerValue("submit", params);
@@ -432,6 +448,10 @@ export default function render({ parentElement, data: d, setTriggerValue, geocod
   root
     .querySelectorAll(".picker select")
     .forEach((s) => (s.onchange = () => send()));
+  if (!d.city && !d.destination) {
+    $("#result").textContent = "Enter a destination to see weather along your route.";
+    return;
+  }
   if (d.error || !rows.length) {
     $("#result").textContent = en
       ? d.errorEN || "Check the locations or try again later."
