@@ -168,6 +168,7 @@ export async function plan(d, services = providers) {
 }
 let cleanup,
   request = 0;
+let exampleData;
 async function show(params) {
   if (params.refresh) clearProviderCache();
   const sequence = ++request;
@@ -191,7 +192,16 @@ async function show(params) {
     d.error = "Няма интернет. Включи връзката и натисни Обнови.";
     d.errorEN = "Offline. Reconnect and tap Refresh.";
   } else try {
-    if (d.city || d.destination.trim()) await plan(d);
+    if (d.city || d.destination.trim()) {
+      await plan(d);
+      if (!d.city && d.origin === "Rome" && d.destination === "Munich") exampleData = {...d};
+    } else {
+      const example = exampleData || {lang:"en",city:false,origin:"Rome",destination:"Munich",via1:"",via2:"",alt:0,depart:0};
+      if (!exampleData) { await plan(example); exampleData = {...example}; }
+      for (const key of ["rows","path","distance","duration","later","options","zone","weatherProvider","routingProvider"]) d[key] = example[key];
+      d.example = true;
+      d.focusDestination = params.focusDestination === true;
+    }
   } catch (e) {
     const errors = {
       city: ["Провери имената на градовете.", "Check the city names."],
